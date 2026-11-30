@@ -12,6 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -158,6 +160,17 @@ private fun hitTest(geometry: SwimGeometry, width: Float, position: Offset): Swi
     return null
 }
 
+/** タイムラインの拡大率と位置を保存・復元する(画面サイズは保存しない)。 */
+private val ZoomPanSaver = Saver<ZoomPanState, List<Float>>(
+    save = { listOf(it.scale, it.offset.x, it.offset.y) },
+    restore = { saved ->
+        ZoomPanState().apply {
+            scale = saved[0]
+            offset = Offset(saved[1], saved[2])
+        }
+    }
+)
+
 @Composable
 fun SwimlaneTimeline(
     goals: List<GoalEntity>,
@@ -171,7 +184,8 @@ fun SwimlaneTimeline(
     modifier: Modifier = Modifier
 ) {
     // scale = 1日の幅 / PX_PER_DAY、offset.x = 横の移動量、offset.y = 縦のスクロール量(0以下)。
-    val zp = remember { ZoomPanState() }
+    // 予定を開いて戻ってきたときも同じ位置・拡大率で見られるよう、画面の状態として保存する。
+    val zp = rememberSaveable(saver = ZoomPanSaver) { ZoomPanState() }
     val today = remember { LocalDate.now() }
     // 段の割り当てはズームの段階が変わったときだけ組み直す(連続したズームでは組み替えない)。
     val layoutDayDp by remember { derivedStateOf { quantizeDayDp(PX_PER_DAY * zp.scale) } }
@@ -247,7 +261,7 @@ fun SwimlaneTimeline(
     val todayInRange = !today.isBefore(layout.minDate) && !today.isAfter(layout.maxDate)
 
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
-    var initialized by remember { mutableStateOf(false) }
+    var initialized by rememberSaveable { mutableStateOf(false) }
     val localDensity = androidx.compose.ui.platform.LocalDensity.current
     // 最初は今日が左から1/3の位置に来るようにする。
     LaunchedEffect(viewSize, layout.minDate) {
@@ -264,15 +278,16 @@ fun SwimlaneTimeline(
     }
 
     // データが変わって表示範囲の始まり(minDate)が動いたら、見ている日付が横に飛ばないよう補正する。
-    var lastMinDate by remember { mutableStateOf<LocalDate?>(null) }
+    // 戻ってきたときに、離れている間に範囲が変わっていても補正できるよう、これも保存する(エポック日)。
+    var lastMinDay by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(layout.minDate) {
-        val last = lastMinDate
+        val last = lastMinDay?.let { LocalDate.ofEpochDay(it) }
         if (last != null && last != layout.minDate) {
             val shiftDays = ChronoUnit.DAYS.between(layout.minDate, last)
             val dayPx = with(localDensity) { PX_PER_DAY.dp.toPx() } * zp.scale
             zp.offset = Offset(zp.offset.x - shiftDays * dayPx, zp.offset.y)
         }
-        lastMinDate = layout.minDate
+        lastMinDay = layout.minDate.toEpochDay()
     }
     // 帯が低くなった(段の組み直し・データの減少・回転)ときは、縦のスクロールを範囲に戻す。
     LaunchedEffect(layout, viewSize) {
