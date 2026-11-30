@@ -229,7 +229,7 @@ enum class HelpTopic(val label: String, val pages: List<HelpPage>) {
             ),
             HelpPage(
                 "タイムラインで重なりを見る",
-                "横の帯が期間、赤い点線が今日です。指2本で拡大・縮小できます。",
+                "横の帯が期間、赤い点線が今日です。指2本で拡大・縮小できます。予定を開いて戻っても、見ていた位置はそのままです。上のカレンダーのボタンで今日に戻れます。",
                 HelpArt.Swimlane
             ),
             HelpPage(

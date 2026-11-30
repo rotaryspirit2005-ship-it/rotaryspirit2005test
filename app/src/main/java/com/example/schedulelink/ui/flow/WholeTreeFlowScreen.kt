@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.UnfoldLess
 import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material.icons.outlined.Flag
@@ -151,6 +152,8 @@ fun WholeTreeFlowScreen(
     val expansion = rememberOutlineExpansion()
     // 表示を切り替えて戻ったときも、ツリーの開閉やスクロール位置を保つ。
     val viewStateHolder = rememberSaveableStateHolder()
+    // タイムラインの「今日に戻る」ボタンを押した回数(タイムラインはこれが増えたら今日へ動く)。
+    var scrollToTodayRequest by remember { mutableStateOf(0) }
 
     Scaffold(
         topBar = {
@@ -171,6 +174,12 @@ fun WholeTreeFlowScreen(
                                 if (allOpen) Icons.Default.UnfoldLess else Icons.Default.UnfoldMore,
                                 contentDescription = if (allOpen) "すべて閉じる" else "すべて開く"
                             )
+                        }
+                    }
+                    // タイムラインは見ていた位置を覚えているので、今日へすぐ戻れるボタンを出す。
+                    if (viewMode == 1) {
+                        IconButton(onClick = { scrollToTodayRequest++ }) {
+                            Icon(Icons.Default.Today, contentDescription = "今日に戻る")
                         }
                     }
                     IconButton(onClick = onGoalListClick) {
@@ -264,7 +273,8 @@ fun WholeTreeFlowScreen(
                                         knownTagIds = knownTagIds,
                                         onGoalClick = onGoalClick,
                                         onMilestoneClick = onMilestoneClick,
-                                        onScheduleClick = onScheduleClick
+                                        onScheduleClick = onScheduleClick,
+                                        scrollToTodayRequest = scrollToTodayRequest
                                     )
                                 }
                             }

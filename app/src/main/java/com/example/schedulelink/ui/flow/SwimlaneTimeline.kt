@@ -15,6 +15,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
@@ -160,13 +163,16 @@ private fun hitTest(geometry: SwimGeometry, width: Float, position: Offset): Swi
     return null
 }
 
-/** タイムラインの拡大率と位置を保存・復元する(画面サイズは保存しない)。 */
+/**
+ * タイムラインの拡大率と縦の位置を保存・復元する。横の位置は画面の幅で変わってしまうため、
+ * ピクセルではなく「見ていた日付」([SwimlaneTimeline]のanchorDay)として別に保存する。
+ */
 private val ZoomPanSaver = Saver<ZoomPanState, List<Float>>(
-    save = { listOf(it.scale, it.offset.x, it.offset.y) },
+    save = { listOf(it.scale, it.offset.y) },
     restore = { saved ->
         ZoomPanState().apply {
             scale = saved[0]
-            offset = Offset(saved[1], saved[2])
+            offset = Offset(0f, saved[1])
         }
     }
 )
@@ -181,7 +187,9 @@ fun SwimlaneTimeline(
     onGoalClick: (String) -> Unit,
     onMilestoneClick: (String) -> Unit,
     onScheduleClick: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 増えるたびに、今日が左から1/3の位置に来るよう横に動かす(「今日に戻る」ボタン用)。0は何もしない。 */
+    scrollToTodayRequest: Int = 0
 ) {
     // scale = 1日の幅 / PX_PER_DAY、offset.x = 横の移動量、offset.y = 縦のスクロール量(0以下)。
     // 予定を開いて戻ってきたときも同じ位置・拡大率で見られるよう、画面の状態として保存する。
@@ -204,7 +212,15 @@ fun SwimlaneTimeline(
     val scheduleById = remember(schedules) { schedules.associateBy { it.id } }
     val milestoneById = remember(milestones) { milestones.associateBy { it.id } }
 
-    var selectedId by remember { mutableStateOf<String?>(null) }
+    // 長押しの強調も、予定を開いて戻ってきたときに残す。
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    // 離れている間に強調していた項目が消えていたら、強調を外す。
+    LaunchedEffect(goals, milestones, schedules) {
+        val id = selectedId ?: return@LaunchedEffect
+        if (goals.none { it.id == id } && milestones.none { it.id == id } && schedules.none { it.id == id }) {
+            selectedId = null
+        }
+    }
     // 長押しで選んだ項目と関係のあるもの(親・子・リンク先)。それ以外は薄くする。
     val related = remember(selectedId, layout) {
         val id = selectedId ?: return@remember emptySet<String>()
@@ -261,14 +277,44 @@ fun SwimlaneTimeline(
     val todayInRange = !today.isBefore(layout.minDate) && !today.isAfter(layout.maxDate)
 
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
-    var initialized by rememberSaveable { mutableStateOf(false) }
+    // 横の位置は「画面の左から1/3の位置にある日付」(エポック日、小数あり)として保存する。
+    // こうしておくと、予定を開いて戻ったときや画面の幅が変わったときも、同じ日付が同じ所に来る。
+    var anchorDay by rememberSaveable { mutableStateOf<Float?>(null) }
+    var positioned by remember { mutableStateOf(false) }
     val localDensity = androidx.compose.ui.platform.LocalDensity.current
-    // 最初は今日が左から1/3の位置に来るようにする。
+    // [day](エポック日)が左から1/3の位置に来るときの横の移動量。
+    fun offsetXFor(day: Float): Float {
+        val x = with(localDensity) {
+            (MARGIN + (day - currentLayout.minDate.toEpochDay()) * PX_PER_DAY).dp.toPx()
+        }
+        return viewSize.width / 3f - x * zp.scale
+    }
+    // 最初は今日(戻ってきたときは前に見ていた日付)が左から1/3の位置に来るようにする。
     LaunchedEffect(viewSize, layout.minDate) {
-        if (!initialized && viewSize.width > 0) {
-            val todayX = with(localDensity) { (MARGIN + ChronoUnit.DAYS.between(layout.minDate, today) * PX_PER_DAY).dp.toPx() }
-            zp.offset = Offset(viewSize.width / 3f - todayX * zp.scale, 0f)
-            initialized = true
+        if (!positioned && viewSize.width > 0) {
+            val day = anchorDay ?: today.toEpochDay().toFloat()
+            zp.offset = Offset(offsetXFor(day), zp.offset.y)
+            positioned = true
+        }
+    }
+    // 動かすたびに、見ている日付を覚えておく。
+    LaunchedEffect(Unit) {
+        snapshotFlow {
+            if (!positioned || viewSize.width == 0) {
+                null
+            } else {
+                val dayPx = with(localDensity) { PX_PER_DAY.dp.toPx() } * zp.scale
+                val marginPx = with(localDensity) { MARGIN.dp.toPx() } * zp.scale
+                currentLayout.minDate.toEpochDay() + (viewSize.width / 3f - zp.offset.x - marginPx) / dayPx
+            }
+        }.collect { day -> if (day != null) anchorDay = day.toFloat() }
+    }
+    // 「今日に戻る」: 今日が左から1/3の位置に来るよう、なめらかに横へ動かす(拡大率と縦の位置はそのまま)。
+    LaunchedEffect(scrollToTodayRequest) {
+        if (scrollToTodayRequest == 0 || viewSize.width == 0) return@LaunchedEffect
+        val target = offsetXFor(today.toEpochDay().toFloat())
+        animate(zp.offset.x, target, animationSpec = tween(durationMillis = 350)) { value, _ ->
+            zp.offset = Offset(value, zp.offset.y)
         }
     }
 
@@ -278,16 +324,15 @@ fun SwimlaneTimeline(
     }
 
     // データが変わって表示範囲の始まり(minDate)が動いたら、見ている日付が横に飛ばないよう補正する。
-    // 戻ってきたときに、離れている間に範囲が変わっていても補正できるよう、これも保存する(エポック日)。
-    var lastMinDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var lastMinDate by remember { mutableStateOf<LocalDate?>(null) }
     LaunchedEffect(layout.minDate) {
-        val last = lastMinDay?.let { LocalDate.ofEpochDay(it) }
+        val last = lastMinDate
         if (last != null && last != layout.minDate) {
             val shiftDays = ChronoUnit.DAYS.between(layout.minDate, last)
             val dayPx = with(localDensity) { PX_PER_DAY.dp.toPx() } * zp.scale
             zp.offset = Offset(zp.offset.x - shiftDays * dayPx, zp.offset.y)
         }
-        lastMinDay = layout.minDate.toEpochDay()
+        lastMinDate = layout.minDate
     }
     // 帯が低くなった(段の組み直し・データの減少・回転)ときは、縦のスクロールを範囲に戻す。
     LaunchedEffect(layout, viewSize) {
