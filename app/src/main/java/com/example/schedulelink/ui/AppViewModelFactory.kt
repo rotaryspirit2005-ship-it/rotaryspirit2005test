@@ -37,7 +37,7 @@ class AppViewModelFactory(
             modelClass.isAssignableFrom(ScheduleDetailViewModel::class.java) ->
                 ScheduleDetailViewModel(repository, todoRepository) as T
             modelClass.isAssignableFrom(ScheduleEditViewModel::class.java) ->
-                ScheduleEditViewModel(repository, milestoneRepository, photoStorageRepository) as T
+                ScheduleEditViewModel(repository, milestoneRepository, photoStorageRepository, goalRepository) as T
             modelClass.isAssignableFrom(GoalListViewModel::class.java) ->
                 GoalListViewModel(goalRepository, milestoneRepository) as T
             modelClass.isAssignableFrom(GoalEditViewModel::class.java) ->

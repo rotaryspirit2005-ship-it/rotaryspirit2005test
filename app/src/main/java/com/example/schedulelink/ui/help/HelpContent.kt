@@ -189,7 +189,7 @@ enum class HelpTopic(val label: String, val pages: List<HelpPage>) {
             ),
             HelpPage(
                 "予定どうしをリンク",
-                "「つながる予定」でチェックした予定とつながります。所属する中日程も選べます。",
+                "「つながる予定」の「予定を選ぶ」で、中日程ごとにまとまった一覧からチェックします。名前でさがすこともできます。所属する中日程も選べます。",
                 HelpArt.LinkChain
             ),
             HelpPage(

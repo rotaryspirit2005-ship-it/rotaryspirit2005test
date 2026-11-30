@@ -3,6 +3,8 @@ package com.example.schedulelink.ui.edit
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.schedulelink.data.GoalEntity
+import com.example.schedulelink.data.GoalRepository
 import com.example.schedulelink.data.MilestoneEntity
 import com.example.schedulelink.data.MilestoneRepository
 import com.example.schedulelink.data.PhotoStorageRepository
@@ -19,13 +21,18 @@ import java.util.UUID
 class ScheduleEditViewModel(
     private val repository: ScheduleRepository,
     private val milestoneRepository: MilestoneRepository,
-    private val photoStorageRepository: PhotoStorageRepository
+    private val photoStorageRepository: PhotoStorageRepository,
+    goalRepository: GoalRepository
 ) : ViewModel() {
 
     val allSchedules: StateFlow<List<ScheduleEntity>> = repository.allSchedules()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val allMilestones: StateFlow<List<MilestoneEntity>> = milestoneRepository.allMilestones()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    // 「つながる予定」を選ぶシートで、中日程の見出しに大目的の名前を添えるため。
+    val allGoals: StateFlow<List<GoalEntity>> = goalRepository.allGoals()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun loadForEdit(id: String, onLoaded: (ScheduleEntity, Set<String>) -> Unit) {

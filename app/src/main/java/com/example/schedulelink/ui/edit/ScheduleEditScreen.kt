@@ -23,7 +23,6 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -157,6 +156,8 @@ fun ScheduleEditScreen(
     val allSchedules by viewModel.allSchedules.collectAsState()
     val candidateLinks = allSchedules.filter { it.id != scheduleId }
     val allMilestones by viewModel.allMilestones.collectAsState()
+    val allGoals by viewModel.allGoals.collectAsState()
+    var showLinkPicker by remember { mutableStateOf(false) }
 
     // 編集時に日付を変え、リンクした予定(いまチェックが入っている予定)があれば、保存時に
     // 同じ日数ずらすかをダイアログで聞く。
@@ -342,47 +343,29 @@ fun ScheduleEditScreen(
 
                 SectionHeader("つながる予定")
 
-                if (candidateLinks.isEmpty()) {
-                    Text(
-                        text = "リンクできる予定がありません",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    Column {
-                        candidateLinks.forEach { candidate ->
-                            val checked = candidate.id in linkedIds
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        linkedIds = if (checked) linkedIds - candidate.id else linkedIds + candidate.id
-                                    },
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Checkbox(
-                                    checked = checked,
-                                    onCheckedChange = { isChecked ->
-                                        linkedIds = if (isChecked) linkedIds + candidate.id else linkedIds - candidate.id
-                                    }
-                                )
-                                Column {
-                                    Text(candidate.title, style = MaterialTheme.typography.bodyLarge)
-                                    // 日付を変えて保存するときは、ずらすかどうかを保存時のダイアログで選ぶ。
-                                    Text(
-                                        text = "${candidate.date.format(dateFormatter)} " +
-                                            "${candidate.startTime.format(commonTimeFormatter)}〜${candidate.endTime.format(commonTimeFormatter)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                // フォームにはリンク中の予定だけを出し、選ぶのはシートで行う(中日程ごとにまとめて探せる)。
+                // 日付を変えて保存するときは、ずらすかどうかを保存時のダイアログで選ぶ。
+                LinkedSchedulesSummary(
+                    linked = candidateLinks.filter { it.id in linkedIds },
+                    hasCandidates = candidateLinks.isNotEmpty(),
+                    onRemove = { id -> linkedIds = linkedIds - id },
+                    onOpenPicker = { showLinkPicker = true }
+                )
 
             }
         }
+    }
+
+    if (showLinkPicker) {
+        LinkPickerSheet(
+            candidates = candidateLinks,
+            goals = allGoals,
+            milestones = allMilestones,
+            currentMilestoneId = milestoneId,
+            linkedIds = linkedIds,
+            onToggle = { id, checked -> linkedIds = if (checked) linkedIds + id else linkedIds - id },
+            onDismiss = { showLinkPicker = false }
+        )
     }
 
     shiftDialog?.let { groups ->
