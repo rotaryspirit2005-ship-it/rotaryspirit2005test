@@ -301,7 +301,7 @@ fun LinkPickerSheet(
                             )
                         }
                         if (expanded) {
-                            items(group.shown, key = { "s_" + group.key + it.id }) { schedule ->
+                            items(group.shown, key = { "s_" + it.id }) { schedule ->
                                 LinkCandidateRow(schedule, schedule.id in linkedIds, onToggle)
                             }
                             if (group.past.isNotEmpty()) {
@@ -315,7 +315,7 @@ fun LinkPickerSheet(
                                     }
                                 }
                                 if (pastOpen) {
-                                    items(group.past, key = { "o_" + group.key + it.id }) { schedule ->
+                                    items(group.past, key = { "o_" + it.id }) { schedule ->
                                         LinkCandidateRow(schedule, schedule.id in linkedIds, onToggle, past = true)
                                     }
                                 }
@@ -344,7 +344,12 @@ private fun LinkGroupHeader(
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(enabled = enabled, onClick = onToggle)
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClickLabel = if (expanded) "閉じる" else "開く",
+                onClick = onToggle
+            )
             .semantics {
                 heading()
                 stateDescription = if (expanded) "開いています" else "閉じています"
