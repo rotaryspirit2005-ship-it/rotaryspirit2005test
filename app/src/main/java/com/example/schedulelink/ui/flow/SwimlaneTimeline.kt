@@ -310,8 +310,11 @@ fun SwimlaneTimeline(
         }.collect { day -> if (day != null) anchorDay = day.toFloat() }
     }
     // 「今日に戻る」: 今日が左から1/3の位置に来るよう、なめらかに横へ動かす(拡大率と縦の位置はそのまま)。
+    // 表示を切り替えて戻ったときに、前に押した分でもう一度動かないよう、表示された時点の回数は対応済みとする。
+    var handledTodayRequest by remember { mutableStateOf(scrollToTodayRequest) }
     LaunchedEffect(scrollToTodayRequest) {
-        if (scrollToTodayRequest == 0 || viewSize.width == 0) return@LaunchedEffect
+        if (scrollToTodayRequest <= handledTodayRequest || viewSize.width == 0) return@LaunchedEffect
+        handledTodayRequest = scrollToTodayRequest
         val target = offsetXFor(today.toEpochDay().toFloat())
         animate(zp.offset.x, target, animationSpec = tween(durationMillis = 350)) { value, _ ->
             zp.offset = Offset(value, zp.offset.y)
