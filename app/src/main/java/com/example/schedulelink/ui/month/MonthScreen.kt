@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.ChevronRight
@@ -139,6 +140,7 @@ fun MonthScreen(
     onAddScheduleClick: (LocalDate) -> Unit,
     onGoalMapClick: () -> Unit,
     onTodoListClick: () -> Unit,
+    onChecklistClick: () -> Unit,
     onPlanTableClick: () -> Unit,
     onSearchClick: () -> Unit,
     onFamilySettingsClick: () -> Unit,
@@ -294,6 +296,11 @@ fun MonthScreen(
                             text = { Text("やることリスト") },
                             leadingIcon = { Icon(Icons.Default.Checklist, contentDescription = null) },
                             onClick = { showMenu = false; onTodoListClick() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("チェックリスト(施主検査など)") },
+                            leadingIcon = { Icon(Icons.Default.FactCheck, contentDescription = null) },
+                            onClick = { showMenu = false; onChecklistClick() }
                         )
                         DropdownMenuItem(
                             text = { Text("表で計画") },

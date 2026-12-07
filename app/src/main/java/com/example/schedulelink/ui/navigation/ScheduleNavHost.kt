@@ -37,7 +37,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.schedulelink.data.ChecklistRepository
 import com.example.schedulelink.data.FamilyRepository
+import com.example.schedulelink.ui.checklist.ChecklistListScreen
+import com.example.schedulelink.ui.checklist.ChecklistScreen
 import com.example.schedulelink.data.GoalRepository
 import com.example.schedulelink.data.MilestoneRepository
 import com.example.schedulelink.data.PhotoStorageRepository
@@ -101,6 +104,8 @@ private const val ROUTE_IMPORT_CALENDAR = "importCalendar"
 private const val ROUTE_TODOS = "todos"
 private const val ROUTE_TAGS = "tags"
 private const val ROUTE_SEARCH = "search"
+private const val ROUTE_CHECKLISTS = "checklists"
+private const val ROUTE_CHECKLIST = "checklist/{id}"
 private const val ROUTE_PLAN_TABLE = "planTable?goalId={goalId}"
 
 // 画面遷移(Material 3の「Z軸」モーション)。階層を深く進むときは新しい画面が少し小さい所から
@@ -129,6 +134,7 @@ fun ScheduleNavHost(
     photoStorageRepository: PhotoStorageRepository,
     todoRepository: TodoRepository,
     tagRepository: TagRepository,
+    checklistRepository: ChecklistRepository,
     uid: String,
     familyId: String,
     familyRepository: FamilyRepository,
@@ -200,6 +206,7 @@ fun ScheduleNavHost(
                     onAddScheduleClick = { date -> navController.navigate("edit?date=$date") },
                     onGoalMapClick = { navController.navigate(ROUTE_WHOLE_TREE) },
                     onTodoListClick = { navController.navigate(ROUTE_TODOS) },
+                    onChecklistClick = { navController.navigate(ROUTE_CHECKLISTS) },
                     onPlanTableClick = { navController.navigate("planTable") },
                     onSearchClick = { navController.navigate(ROUTE_SEARCH) },
                     onFamilySettingsClick = { navController.navigate(ROUTE_FAMILY_SETTINGS) },
@@ -362,6 +369,25 @@ fun ScheduleNavHost(
                         navController.navigate(ROUTE_WHOLE_TREE)
                     }
                 }
+            )
+        }
+
+        composable(ROUTE_CHECKLISTS) {
+            ChecklistListScreen(
+                repository = checklistRepository,
+                onOpen = { id -> navController.navigate("checklist/$id") },
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            ROUTE_CHECKLIST,
+            arguments = listOf(navArgument("id") { type = NavType.StringType })
+        ) { entry ->
+            ChecklistScreen(
+                repository = checklistRepository,
+                checklistId = entry.arguments?.getString("id").orEmpty(),
+                onBack = { navController.popBackStack() }
             )
         }
 

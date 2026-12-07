@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.schedulelink.ScheduleLinkApplication
+import com.example.schedulelink.data.ChecklistRepository
 import com.example.schedulelink.data.GoalRepository
 import com.example.schedulelink.data.MilestoneRepository
 import com.example.schedulelink.data.PhotoStorageRepository
@@ -157,6 +158,7 @@ private fun MainApp(
     val photoStorageRepository = remember(familyId) { PhotoStorageRepository(FirebaseStorage.getInstance(), familyId) }
     val todoRepository = remember(familyId) { TodoRepository(app.firestore, familyId) }
     val tagRepository = remember(familyId) { TagRepository(app.firestore, familyId) }
+    val checklistRepository = remember(familyId) { ChecklistRepository(app.firestore, familyId) }
 
     LaunchedEffect(familyId) {
         // ウィジェットはCompose外(バックグラウンド)から動くため、
@@ -193,6 +195,7 @@ private fun MainApp(
         photoStorageRepository = photoStorageRepository,
         todoRepository = todoRepository,
         tagRepository = tagRepository,
+        checklistRepository = checklistRepository,
         uid = uid,
         familyId = familyId,
         familyRepository = app.familyRepository,
