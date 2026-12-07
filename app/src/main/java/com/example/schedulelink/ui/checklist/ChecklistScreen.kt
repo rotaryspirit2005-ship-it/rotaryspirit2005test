@@ -51,7 +51,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -184,7 +186,8 @@ fun ChecklistScreen(
                 modifier = Modifier.fillMaxSize().padding(padding)
             )
             else -> {
-                val hidden = hiddenIds?.toSet()
+                // 隠すのは、切り替えた時点で確認済みで、今も確認済みのものだけ(家族が外したら出す)。
+                val hidden = hiddenIds?.filter { checklist.checks[it] == true }?.toSet()
                 // ジャンプ用に、各区分の帯がリストの何番目かを数えながら並べる。
                 val sectionIndex = mutableMapOf<String, Int>()
                 var count = 2 // 見出し欄、ジャンプ・進み具合の行
@@ -266,7 +269,7 @@ fun ChecklistScreen(
                             MemoBox(
                                 remote = checklist.memos[section.id].orEmpty(),
                                 label = "${section.title}のメモ",
-                                onSave = { text -> launchSafely { repository.setMemo(checklist.id, section.id, text) } }
+                                onSave = { text -> repository.setMemo(checklist.id, section.id, text) }
                             )
                         }
                     }
@@ -404,10 +407,8 @@ fun ChecklistScreen(
                 confirmButton = {
                     DestructiveTextButton("削除") {
                         confirmDelete = false
-                        launchSafely {
-                            repository.delete(current.id)
-                            onBack()
-                        }
+                        onBack()
+                        repository.delete(current.id)
                     }
                 },
                 dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("キャンセル") } }
@@ -633,6 +634,16 @@ private fun MemoBox(remote: String, label: String, onSave: (String) -> Unit) {
         delay(800)
         lastSaved = text
         onSave(text)
+    }
+    // 打ち終えてすぐ画面を離れた(またはスクロールで見えなくなった)ときも、書いた分を残す。
+    val currentOnSave by rememberUpdatedState(onSave)
+    DisposableEffect(Unit) {
+        onDispose {
+            if (text != lastSaved) {
+                lastSaved = text
+                currentOnSave(text)
+            }
+        }
     }
     val outline = MaterialTheme.colorScheme.outlineVariant
     val background = MaterialTheme.colorScheme.surfaceContainerLow

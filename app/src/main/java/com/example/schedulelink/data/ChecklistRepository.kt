@@ -126,8 +126,12 @@ class ChecklistRepository(
         collection.document(id).update(FieldPath.of("checks", itemId), checked).await()
     }
 
-    suspend fun setMemo(id: String, sectionId: String, memo: String) {
-        collection.document(id).update(FieldPath.of("memos", sectionId), memo).await()
+    /**
+     * メモの保存。画面を離れる瞬間にも呼ぶので、完了を待たない(呼んだ時点で端末に記録され、
+     * つながったときに送られる)。
+     */
+    fun setMemo(id: String, sectionId: String, memo: String) {
+        collection.document(id).update(FieldPath.of("memos", sectionId), memo)
     }
 
     suspend fun setTitleAndHeader(id: String, title: String, header: ChecklistHeader) {
@@ -158,7 +162,8 @@ class ChecklistRepository(
         }.await()
     }
 
-    suspend fun delete(id: String) {
-        collection.document(id).delete().await()
+    /** 削除。画面を閉じてから呼ぶので完了は待たない(通信が遅くても、オフラインでも戻れるように)。 */
+    fun delete(id: String) {
+        collection.document(id).delete()
     }
 }

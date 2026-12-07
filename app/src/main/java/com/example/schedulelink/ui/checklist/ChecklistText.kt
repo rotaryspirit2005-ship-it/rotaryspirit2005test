@@ -30,7 +30,7 @@ private val HEADER_KEYS = mapOf(
     "施主" to "owner", "立会者（施主）" to "owner", "立会者(施主)" to "owner",
     "施工者" to "builder", "立会者（施工者）" to "builder", "立会者(施工者)" to "builder"
 )
-private val ITEM_MARK = Regex("^(?:[-・•☐□]|\\*(?!\\*)|\\d+[.)．])\\s*(\\[[ xX✓]\\])?\\s*")
+private val ITEM_MARK = Regex("^(?:[-・•☐□]|\\*(?!\\*)|\\d+[.)．](?=\\s))\\s*(\\[[ xX✓]\\])?\\s*")
 
 fun parseChecklistText(raw: String): ParsedChecklist {
     var title = ""
@@ -58,7 +58,8 @@ fun parseChecklistText(raw: String): ParsedChecklist {
         val line = rawLine.trim()
         if (line.isEmpty()) return@forEachIndexed
         when {
-            line.startsWith("## ") || line.startsWith("##") && !line.startsWith("###") -> {
+            line.startsWith("###") -> skipped += index + 1
+            line.startsWith("##") -> {
                 flush()
                 val name = line.removePrefix("##").trim()
                 if ("指摘事項" in name) {
@@ -112,7 +113,9 @@ fun parseChecklistText(raw: String): ParsedChecklist {
                 } else if (section.items.isNotEmpty()) {
                     // 記号のない行は、前の項目の続き(紙から写したときの折り返し)とみなす。
                     val last = section.items.last()
-                    current = section.copy(items = section.items.dropLast(1) + last.copy(text = last.text + line))
+                    // 英数字どうしがつながるときだけ空白をはさむ(日本語の折り返しには入れない)。
+                    val joiner = if (last.text.lastOrNull()?.isAsciiWord() == true && line.first().isAsciiWord()) " " else ""
+                    current = section.copy(items = section.items.dropLast(1) + last.copy(text = last.text + joiner + line))
                 } else {
                     skipped += index + 1
                 }
@@ -132,6 +135,8 @@ fun parseChecklistText(raw: String): ParsedChecklist {
         skipped = skipped
     )
 }
+
+private fun Char.isAsciiWord(): Boolean = this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9'
 
 /** 「**…**」で囲んだ所を太字にする。対になっていない「**」はそのまま表示する。 */
 fun checklistMarkup(text: String, boldWeight: FontWeight = FontWeight.Bold): AnnotatedString = buildAnnotatedString {
