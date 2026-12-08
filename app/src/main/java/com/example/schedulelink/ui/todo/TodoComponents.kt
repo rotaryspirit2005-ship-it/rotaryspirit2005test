@@ -313,11 +313,12 @@ fun TodoEditSheet(
 
 /** 1か月前〜半年先の予定を日付ごとに並べ、リンク先を1つ選ぶ(選択中の予定は範囲外でも出す)。 */
 @Composable
-private fun SchedulePickerDialog(
+internal fun SchedulePickerDialog(
     schedules: List<ScheduleEntity>,
     selectedId: String?,
     onSelect: (String?) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    title: String = "リンクする予定"
 ) {
     val today = LocalDate.now()
     val candidates = remember(schedules, selectedId) {
@@ -328,7 +329,7 @@ private fun SchedulePickerDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("リンクする予定") },
+        title = { Text(title) },
         text = {
             LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
                 item {

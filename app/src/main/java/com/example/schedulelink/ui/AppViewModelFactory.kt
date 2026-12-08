@@ -2,6 +2,7 @@ package com.example.schedulelink.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.example.schedulelink.data.ChecklistRepository
 import com.example.schedulelink.data.GoalRepository
 import com.example.schedulelink.data.MilestoneRepository
 import com.example.schedulelink.data.PhotoStorageRepository
@@ -27,7 +28,8 @@ class AppViewModelFactory(
     private val goalRepository: GoalRepository,
     private val milestoneRepository: MilestoneRepository,
     private val photoStorageRepository: PhotoStorageRepository,
-    private val todoRepository: TodoRepository
+    private val todoRepository: TodoRepository,
+    private val checklistRepository: ChecklistRepository
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -35,7 +37,7 @@ class AppViewModelFactory(
             modelClass.isAssignableFrom(ScheduleListViewModel::class.java) ->
                 ScheduleListViewModel(repository) as T
             modelClass.isAssignableFrom(ScheduleDetailViewModel::class.java) ->
-                ScheduleDetailViewModel(repository, todoRepository) as T
+                ScheduleDetailViewModel(repository, todoRepository, checklistRepository) as T
             modelClass.isAssignableFrom(ScheduleEditViewModel::class.java) ->
                 ScheduleEditViewModel(repository, milestoneRepository, photoStorageRepository, goalRepository) as T
             modelClass.isAssignableFrom(GoalListViewModel::class.java) ->

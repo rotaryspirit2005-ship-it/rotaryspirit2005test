@@ -161,7 +161,7 @@ fun ScheduleNavHost(
             navController.navigate(target!!) { launchSingleTop = true }
         }
     }
-    val factory = remember { AppViewModelFactory(repository, goalRepository, milestoneRepository, photoStorageRepository, todoRepository) }
+    val factory = remember { AppViewModelFactory(repository, goalRepository, milestoneRepository, photoStorageRepository, todoRepository, checklistRepository) }
 
     // タグは一度だけ購読して、どの画面からも引けるようにする。
     val tags by remember(tagRepository) { tagRepository.allTags() }.collectAsState(initial = emptyList())
@@ -269,6 +269,7 @@ fun ScheduleNavHost(
                 onBack = { navController.popBackStack() },
                 onLinkedClick = { linkedId -> navController.navigate("detail/$linkedId") },
                 onCopy = { sourceId -> navController.navigate("edit?copyFrom=$sourceId") },
+                onChecklistClick = { checklistId -> navController.navigate("checklist/$checklistId") },
                 onDelete = {
                     // 通知の予約は取り消す(選択は残すので、「元に戻す」とまた予約される)
                     ReminderScheduler(appContext).cancel(id)
@@ -375,6 +376,7 @@ fun ScheduleNavHost(
         composable(ROUTE_CHECKLISTS) {
             ChecklistListScreen(
                 repository = checklistRepository,
+                scheduleRepository = repository,
                 onOpen = { id -> navController.navigate("checklist/$id") },
                 onBack = { navController.popBackStack() }
             )
@@ -386,7 +388,9 @@ fun ScheduleNavHost(
         ) { entry ->
             ChecklistScreen(
                 repository = checklistRepository,
+                scheduleRepository = repository,
                 checklistId = entry.arguments?.getString("id").orEmpty(),
+                onScheduleClick = { scheduleId -> navController.navigate("detail/$scheduleId") },
                 onBack = { navController.popBackStack() }
             )
         }

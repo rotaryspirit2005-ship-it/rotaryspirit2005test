@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import com.example.schedulelink.ui.checklist.ChecklistCard
+import com.example.schedulelink.ui.checklist.progressText
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -93,6 +97,7 @@ fun ScheduleDetailScreen(
     onBack: () -> Unit,
     onLinkedClick: (String) -> Unit,
     onCopy: (String) -> Unit,
+    onChecklistClick: (String) -> Unit,
     onDelete: () -> Unit,
     isPhotoFeatureEnabled: Boolean
 ) {
@@ -105,6 +110,12 @@ fun ScheduleDetailScreen(
     val linked by linkedFlow.collectAsState(initial = emptyList())
     val todosFlow = remember(scheduleId) { viewModel.todos(scheduleId) }
     val todos by todosFlow.collectAsState(initial = emptyList())
+    val checklistsFlow = remember(scheduleId) { viewModel.checklists(scheduleId) }
+    val checklists by checklistsFlow.collectAsState(initial = emptyList())
+    // 「チェックリストをつなげる」を出すかどうか(家族のチェックリストが1件でもあるときだけ)。
+    val allChecklistsFlow = remember { viewModel.allChecklists() }
+    val allChecklists by allChecklistsFlow.collectAsState(initial = emptyList())
+    var showChecklistPicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val reminderPrefs = remember { ReminderPreferences(context) }
@@ -235,6 +246,21 @@ fun ScheduleDetailScreen(
                     }
                 }
 
+                // チェックリスト: 施主検査の表など、当日に見るもの。つながっていなければ見出しごと出さない。
+                if (checklists.isNotEmpty()) {
+                    SectionHeader("チェックリスト")
+                    checklists.forEach { checklist ->
+                        ChecklistCard(checklist, onClick = { onChecklistClick(checklist.id) })
+                    }
+                }
+                if (allChecklists.any { it.scheduleId != scheduleId }) {
+                    TextButton(onClick = { showChecklistPicker = true }) {
+                        Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("チェックリストをつなげる")
+                    }
+                }
+
                 // やること: この予定に向けて準備すること。チェックはその場で切り替えられる。
                 val openCount = todos.count { !it.done }
                 SectionHeader(if (todos.isEmpty()) "やること" else "やること (未完了 $openCount / ${todos.size})")
@@ -312,11 +338,50 @@ fun ScheduleDetailScreen(
         )
     }
 
+    if (showChecklistPicker) {
+        AlertDialog(
+            onDismissRequest = { showChecklistPicker = false },
+            title = { Text("つなげるチェックリスト") },
+            text = {
+                Column {
+                    allChecklists.filter { it.scheduleId != scheduleId }.forEach { checklist ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .clickable {
+                                    showChecklistPicker = false
+                                    viewModel.linkChecklist(checklist.id, scheduleId)
+                                },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Link,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(end = 12.dp)
+                            )
+                            Column {
+                                Text(checklist.title, style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    text = if (checklist.scheduleId != null) "ほかの予定からこの予定へつなぎ替えます" else checklist.progressText(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showChecklistPicker = false }) { Text("閉じる") } }
+        )
+    }
+
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("予定を削除しますか?") },
-            text = { Text("つながる予定とのリンクも外れます(やることは残ります)。削除した直後なら、画面下の「元に戻す」で元どおりにできます。") },
+            text = { Text("つながる予定とのリンクも外れます(やること・チェックリストは残ります)。削除した直後なら、画面下の「元に戻す」で元どおりにできます。") },
             confirmButton = {
                 DestructiveTextButton("削除") {
                     showDeleteConfirm = false

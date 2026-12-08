@@ -2,6 +2,8 @@ package com.example.schedulelink.ui.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.schedulelink.data.ChecklistEntity
+import com.example.schedulelink.data.ChecklistRepository
 import com.example.schedulelink.data.ScheduleEntity
 import com.example.schedulelink.data.DeletedSchedule
 import com.example.schedulelink.data.ScheduleRepository
@@ -15,8 +17,19 @@ import kotlinx.coroutines.launch
 
 class ScheduleDetailViewModel(
     private val repository: ScheduleRepository,
-    private val todoRepository: TodoRepository
+    private val todoRepository: TodoRepository,
+    private val checklistRepository: ChecklistRepository
 ) : ViewModel() {
+
+    /** この予定につながったチェックリスト(施主検査の表など)。 */
+    fun checklists(scheduleId: String): Flow<List<ChecklistEntity>> = checklistRepository.checklistsForSchedule(scheduleId)
+
+    /** つなげる候補にする、家族のチェックリストすべて。 */
+    fun allChecklists(): Flow<List<ChecklistEntity>> = checklistRepository.allChecklists()
+
+    fun linkChecklist(checklistId: String, scheduleId: String) = launchWrite {
+        checklistRepository.setScheduleId(checklistId, scheduleId)
+    }
 
     fun schedule(id: String): Flow<ScheduleEntity?> = repository.scheduleById(id)
 

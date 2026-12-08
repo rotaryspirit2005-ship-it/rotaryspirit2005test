@@ -84,6 +84,12 @@ import com.example.schedulelink.data.ChecklistItem
 import com.example.schedulelink.data.ChecklistRepository
 import com.example.schedulelink.data.ChecklistSection
 import com.example.schedulelink.data.newChecklistId
+import com.example.schedulelink.data.ScheduleEntity
+import com.example.schedulelink.data.ScheduleRepository
+import com.example.schedulelink.ui.todo.SchedulePickerDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.ui.text.style.TextOverflow
 import com.example.schedulelink.ui.common.AppProgressBar
 import com.example.schedulelink.ui.common.DestructiveTextButton
 import com.example.schedulelink.ui.common.EmptyState
@@ -114,7 +120,9 @@ private data class ItemEdit(val sectionId: String, val item: ChecklistItem?)
 @Composable
 fun ChecklistScreen(
     repository: ChecklistRepository,
+    scheduleRepository: ScheduleRepository,
     checklistId: String,
+    onScheduleClick: (String) -> Unit,
     onBack: () -> Unit
 ) {
     // 読み込み前(false to null)と、削除済み(true to null)を分ける。
@@ -133,6 +141,12 @@ fun ChecklistScreen(
     var itemEdit by remember { mutableStateOf<ItemEdit?>(null) }
     var findingEdit by remember { mutableStateOf<ChecklistFinding?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var showSchedulePicker by remember { mutableStateOf(false) }
+    // つなげた予定(題名の下に出す)。削除済みならnullになり、何も出さない。
+    val linkedScheduleId = checklist?.scheduleId
+    val linkedSchedule by remember(linkedScheduleId) {
+        linkedScheduleId?.let { scheduleRepository.scheduleById(it) } ?: kotlinx.coroutines.flow.flowOf(null)
+    }.collectAsState(initial = null)
     // 「未確認だけ」: 切り替えた時点で確認済みだった項目だけを隠す(押した直後に行が消えて押し間違えないように)。
     var hiddenIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
 
@@ -163,6 +177,10 @@ fun ChecklistScreen(
                     if (checklist != null) {
                         IconButton(onClick = { showMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "その他") }
                         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(if (checklist.scheduleId == null) "予定とつなげる" else "つなげる予定を変える") },
+                                onClick = { showMenu = false; showSchedulePicker = true }
+                            )
                             DropdownMenuItem(
                                 text = { Text("題名・見出しを編集") },
                                 onClick = { showMenu = false; editHeader = true }
@@ -204,7 +222,12 @@ fun ChecklistScreen(
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
                     item(key = "header") {
-                        HeaderBlock(checklist, onEdit = { editHeader = true })
+                        HeaderBlock(
+                            checklist,
+                            linkedSchedule = linkedSchedule,
+                            onScheduleClick = onScheduleClick,
+                            onEdit = { editHeader = true }
+                        )
                     }
                     stickyHeader(key = "nav") {
                         NavBar(
@@ -399,6 +422,19 @@ fun ChecklistScreen(
                 }
             )
         }
+        if (showSchedulePicker) {
+            val schedules by remember { scheduleRepository.allSchedules() }.collectAsState(initial = emptyList())
+            SchedulePickerDialog(
+                schedules = schedules,
+                selectedId = current.scheduleId,
+                title = "つなげる予定",
+                onSelect = { id ->
+                    showSchedulePicker = false
+                    launchSafely { repository.setScheduleId(current.id, id) }
+                },
+                onDismiss = { showSchedulePicker = false }
+            )
+        }
         if (confirmDelete) {
             AlertDialog(
                 onDismissRequest = { confirmDelete = false },
@@ -419,7 +455,12 @@ fun ChecklistScreen(
 
 /** 題名と、物件・検査日時などの見出し欄。 */
 @Composable
-private fun HeaderBlock(checklist: ChecklistEntity, onEdit: () -> Unit) {
+private fun HeaderBlock(
+    checklist: ChecklistEntity,
+    linkedSchedule: ScheduleEntity?,
+    onScheduleClick: (String) -> Unit,
+    onEdit: () -> Unit
+) {
     Column(
         modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -430,6 +471,20 @@ private fun HeaderBlock(checklist: ChecklistEntity, onEdit: () -> Unit) {
             fontWeight = FontWeight.Bold,
             modifier = Modifier.semantics { heading() }
         )
+        if (linkedSchedule != null) {
+            AssistChip(
+                onClick = { onScheduleClick(linkedSchedule.id) },
+                label = {
+                    Text(
+                        "${linkedSchedule.date.format(chipDateFormatter)} ${linkedSchedule.title}",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = { Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.semantics { contentDescription = "つなげた予定「${linkedSchedule.title}」を開く" }
+            )
+        }
         InfoPanel {
             Row(verticalAlignment = Alignment.Top) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -872,6 +927,8 @@ private fun FindingEditSheet(
         }
     }
 }
+
+private val chipDateFormatter = java.time.format.DateTimeFormatter.ofPattern("M/d(E)", java.util.Locale.JAPAN)
 
 /** 一覧などで使う、進み具合の短い表示。 */
 fun ChecklistEntity.progressText(): String = "$checkedCount / $totalCount 確認済み"

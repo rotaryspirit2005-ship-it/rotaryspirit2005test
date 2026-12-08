@@ -50,6 +50,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.schedulelink.data.ChecklistEntity
 import com.example.schedulelink.data.ChecklistRepository
+import com.example.schedulelink.data.ScheduleEntity
+import com.example.schedulelink.data.ScheduleRepository
+import com.example.schedulelink.ui.common.PickerField
+import com.example.schedulelink.ui.todo.SchedulePickerDialog
+import androidx.compose.material.icons.filled.Link
 import com.example.schedulelink.ui.common.AppProgressBar
 import com.example.schedulelink.ui.common.EmptyState
 import com.example.schedulelink.ui.common.LoadingState
@@ -70,6 +75,7 @@ import java.io.InputStreamReader
 @Composable
 fun ChecklistListScreen(
     repository: ChecklistRepository,
+    scheduleRepository: ScheduleRepository,
     onOpen: (String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -85,6 +91,10 @@ fun ChecklistListScreen(
     var saving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showPaste by remember { mutableStateOf(false) }
+    // 取り込むときにつなげる予定(施主検査の予定など)。
+    var importScheduleId by remember { mutableStateOf<String?>(null) }
+    var showSchedulePicker by remember { mutableStateOf(false) }
+    val schedules by remember(scheduleRepository) { scheduleRepository.allSchedules() }.collectAsState(initial = emptyList())
 
     fun accept(text: String?) {
         if (text == null) {
@@ -97,6 +107,16 @@ fun ChecklistListScreen(
         } else {
             errorMessage = null
             pending = parsed
+            // 題名の言葉(「施主検査」など)を含む予定が近くに1件だけあれば、最初から選んでおく。
+            val keyword = parsed.checklist.title.removeSuffix("チェックリスト").trim()
+            val today = java.time.LocalDate.now()
+            importScheduleId = if (keyword.length >= 2) {
+                schedules.filter {
+                    keyword in it.title && !it.date.isBefore(today.minusDays(30)) && !it.date.isAfter(today.plusDays(180))
+                }.singleOrNull()?.id
+            } else {
+                null
+            }
         }
     }
 
@@ -140,7 +160,7 @@ fun ChecklistListScreen(
                         saving = true
                         scope.launch {
                             try {
-                                val id = repository.create(preview.checklist)
+                                val id = repository.create(preview.checklist.copy(scheduleId = importScheduleId))
                                 pending = null
                                 onOpen(id)
                             } catch (e: CancellationException) {
@@ -160,7 +180,12 @@ fun ChecklistListScreen(
         }
     ) { padding ->
         when {
-            preview != null -> ImportPreview(preview, Modifier.fillMaxSize().padding(padding))
+            preview != null -> ImportPreview(
+                parsed = preview,
+                linkedSchedule = schedules.firstOrNull { it.id == importScheduleId },
+                onPickSchedule = { showSchedulePicker = true },
+                modifier = Modifier.fillMaxSize().padding(padding)
+            )
             checklists == null || reading -> LoadingState(Modifier.fillMaxSize().padding(padding))
             checklists!!.isEmpty() -> Column(Modifier.fillMaxSize().padding(padding)) {
                 ErrorText(errorMessage)
@@ -204,6 +229,16 @@ fun ChecklistListScreen(
         }
     }
 
+    if (showSchedulePicker) {
+        SchedulePickerDialog(
+            schedules = schedules,
+            selectedId = importScheduleId,
+            title = "つなげる予定",
+            onSelect = { importScheduleId = it; showSchedulePicker = false },
+            onDismiss = { showSchedulePicker = false }
+        )
+    }
+
     if (showPaste) {
         var text by remember { mutableStateOf("") }
         AlertDialog(
@@ -238,8 +273,9 @@ private fun ErrorText(message: String?) {
     )
 }
 
+/** チェックリスト1件のカード(題名・日時と物件・進み具合)。予定の詳細画面でも使う。 */
 @Composable
-private fun ChecklistCard(checklist: ChecklistEntity, onClick: () -> Unit) {
+fun ChecklistCard(checklist: ChecklistEntity, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -272,9 +308,16 @@ private fun ChecklistCard(checklist: ChecklistEntity, onClick: () -> Unit) {
     }
 }
 
+private val previewDateFormatter = java.time.format.DateTimeFormatter.ofPattern("M月d日(E)", java.util.Locale.JAPAN)
+
 /** 取り込む前の確認。数をまとめて見せ、その下に区分と項目をそのまま並べる。 */
 @Composable
-private fun ImportPreview(parsed: ParsedChecklist, modifier: Modifier) {
+private fun ImportPreview(
+    parsed: ParsedChecklist,
+    linkedSchedule: ScheduleEntity?,
+    onPickSchedule: () -> Unit,
+    modifier: Modifier
+) {
     val checklist = parsed.checklist
     LazyColumn(modifier = modifier, contentPadding = PaddingValues(Dimens.ScreenPadding)) {
         item {
@@ -305,6 +348,14 @@ private fun ImportPreview(parsed: ParsedChecklist, modifier: Modifier) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
+            )
+            // つなげた予定の詳細画面から、このチェックリストを開けるようになる。
+            PickerField(
+                label = "つなげる予定(予定の詳細から開けます)",
+                value = linkedSchedule?.let { "${it.date.format(previewDateFormatter)} ${it.title}" } ?: "なし",
+                icon = Icons.Default.Link,
+                onClick = onPickSchedule,
+                modifier = Modifier.padding(bottom = 8.dp)
             )
         }
         checklist.sections.forEach { section ->
