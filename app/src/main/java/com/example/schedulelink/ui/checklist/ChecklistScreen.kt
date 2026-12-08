@@ -178,7 +178,7 @@ fun ChecklistScreen(
                         IconButton(onClick = { showMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "その他") }
                         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                             DropdownMenuItem(
-                                text = { Text(if (checklist.scheduleId == null) "予定とつなげる" else "つなげる予定を変える") },
+                                text = { Text(if (linkedSchedule == null) "予定とつなげる" else "つなげる予定を変える") },
                                 onClick = { showMenu = false; showSchedulePicker = true }
                             )
                             DropdownMenuItem(

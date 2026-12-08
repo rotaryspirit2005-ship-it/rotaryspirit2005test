@@ -343,7 +343,7 @@ fun ScheduleDetailScreen(
             onDismissRequest = { showChecklistPicker = false },
             title = { Text("つなげるチェックリスト") },
             text = {
-                Column {
+                Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                     allChecklists.filter { it.scheduleId != scheduleId }.forEach { checklist ->
                         Row(
                             modifier = Modifier
