@@ -51,6 +51,8 @@ data class ChecklistEntity(
     val findingsNote: String = "",
     /** いちばん下の注記(「作成：…」など)。 */
     val footnote: String = "",
+    /** つなげた予定(任意・1件まで。施主検査の予定など)。リンクはチェックリスト側だけに持つ。 */
+    val scheduleId: String? = null,
     val createdAt: Long = 0L
 ) {
     val totalCount: Int get() = sections.sumOf { it.items.size }

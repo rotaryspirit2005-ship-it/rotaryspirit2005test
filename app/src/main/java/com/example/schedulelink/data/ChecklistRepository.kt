@@ -54,6 +54,7 @@ private fun DocumentSnapshot.toChecklist(): ChecklistEntity {
         findings = findings,
         findingsNote = getString("findingsNote").orEmpty(),
         footnote = getString("footnote").orEmpty(),
+        scheduleId = getString("scheduleId"),
         createdAt = getLong("createdAt") ?: 0L
     )
 }
@@ -116,10 +117,21 @@ class ChecklistRepository(
                 "findings" to checklist.findings.associate { it.id to it.toMap() },
                 "findingsNote" to checklist.findingsNote,
                 "footnote" to checklist.footnote,
+                "scheduleId" to checklist.scheduleId,
                 "createdAt" to System.currentTimeMillis()
             )
         ).await()
         return doc.id
+    }
+
+    /** 予定につながったチェックリスト(施主検査の予定の詳細画面に出す)。 */
+    fun checklistsForSchedule(scheduleId: String): Flow<List<ChecklistEntity>> =
+        collection.whereEqualTo("scheduleId", scheduleId).observeAsFlow().endOnPermissionDenied()
+            .map { snap -> snap.documents.map { it.toChecklist() }.sortedByDescending { it.createdAt } }
+
+    /** 予定とつなげる(nullで外す)。 */
+    suspend fun setScheduleId(id: String, scheduleId: String?) {
+        collection.document(id).update("scheduleId", scheduleId).await()
     }
 
     suspend fun setChecked(id: String, itemId: String, checked: Boolean) {
