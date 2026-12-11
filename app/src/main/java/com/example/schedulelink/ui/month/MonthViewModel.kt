@@ -44,6 +44,38 @@ class MonthViewModel(
         .map { todos -> todos.count { !it.done } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
+    /**
+     * 家族(自分以外)が、前に確かめたとき以降に変えた予定(新しい順)。
+     * [changesSeenAt]は端末に覚えておく、最後に「家族の変更」を見た時刻。
+     */
+    private val changesSeenAt = MutableStateFlow(0L)
+
+    fun initChangesSeen(context: android.content.Context) {
+        val prefs = context.getSharedPreferences("family_changes", android.content.Context.MODE_PRIVATE)
+        var seen = prefs.getLong("seen_at", 0L)
+        // 初めて使うときは、これまでの変更は「見た」ことにする(昔の変更がまとめて出ないように)
+        if (seen == 0L) {
+            seen = System.currentTimeMillis()
+            prefs.edit().putLong("seen_at", seen).apply()
+        }
+        changesSeenAt.value = seen
+    }
+
+    fun markChangesSeen(context: android.content.Context) {
+        val now = System.currentTimeMillis()
+        context.getSharedPreferences("family_changes", android.content.Context.MODE_PRIVATE).edit().putLong("seen_at", now).apply()
+        changesSeenAt.value = now
+    }
+
+    val familyChanges: StateFlow<List<ScheduleEntity>> = kotlinx.coroutines.flow.combine(repository.allSchedules(), changesSeenAt) { schedules, seenAt ->
+        val me = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+        if (seenAt == 0L || me == null) {
+            emptyList()
+        } else {
+            schedules.filter { it.updatedBy != null && it.updatedBy != me && it.updatedAt > seenAt }.sortedByDescending { it.updatedAt }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     /** いつもの通知を変えたあと、すべての予定の通知を合わせ直す。 */
     fun reconcileReminders(context: android.content.Context) {
         viewModelScope.launch {

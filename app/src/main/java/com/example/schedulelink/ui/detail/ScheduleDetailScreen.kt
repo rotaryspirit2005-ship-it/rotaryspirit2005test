@@ -1,5 +1,7 @@
 package com.example.schedulelink.ui.detail
 
+import com.example.schedulelink.data.timeRangeText
+import com.example.schedulelink.data.startText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -179,7 +181,7 @@ fun ScheduleDetailScreen(
                     Text(current.title, style = MaterialTheme.typography.headlineSmall)
                     Text(
                         text = "${current.date.format(dateFormatter)}  " +
-                            "${current.startTime.format(commonTimeFormatter)} 〜 ${current.endTime.format(commonTimeFormatter)}",
+                            current.timeRangeText(commonTimeFormatter, " 〜 "),
                         style = MaterialTheme.typography.bodyLarge.tabularNums(),
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -223,12 +225,25 @@ fun ScheduleDetailScreen(
                     reminderWarning(reminder, current.date, current.startTime)?.let { warning ->
                         Text(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
+                    // 最後に変えた人と時刻(家族が変えたことに気づけるように)
+                    if (current.updatedAt > 0L) {
+                        Text(
+                            text = "最終更新: " + listOfNotNull(
+                                current.updatedByName.takeIf { it.isNotBlank() }?.let { "${it}さん" },
+                                java.time.format.DateTimeFormatter.ofPattern("M/d H:mm", Locale.JAPAN)
+                                    .withZone(java.time.ZoneId.systemDefault())
+                                    .format(java.time.Instant.ofEpochMilli(current.updatedAt))
+                            ).joinToString(" "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     // 工務店や祖父母など、アプリを使っていない人にLINEやメールで送る
                     TextButton(onClick = {
                         val text = buildString {
                             append(current.title).append("\n")
                             append(current.date.format(dateFormatter)).append(" ")
-                            append(current.startTime.format(commonTimeFormatter)).append("〜").append(current.endTime.format(commonTimeFormatter))
+                            append(current.timeRangeText(commonTimeFormatter))
                             if (current.location.isNotBlank()) append("\n場所: ").append(current.location)
                             if (current.memo.isNotBlank()) append("\n").append(current.memo)
                         }
@@ -437,7 +452,7 @@ private fun LinkedScheduleRow(schedule: ScheduleEntity, onClick: () -> Unit) {
                 Text(schedule.title, style = MaterialTheme.typography.titleSmall)
                 Text(
                     text = "${schedule.date.format(dateFormatter)}  " +
-                        "${schedule.startTime.format(commonTimeFormatter)} 〜 ${schedule.endTime.format(commonTimeFormatter)}",
+                        schedule.timeRangeText(commonTimeFormatter, " 〜 "),
                     style = MaterialTheme.typography.bodySmall.tabularNums(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

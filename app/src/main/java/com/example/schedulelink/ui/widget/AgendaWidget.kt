@@ -1,5 +1,7 @@
 package com.example.schedulelink.ui.widget
 
+import com.example.schedulelink.data.timeRangeText
+import com.example.schedulelink.data.startText
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -204,7 +206,7 @@ private fun AgendaWidgetContent(schedules: List<ScheduleEntity>, isSignedIn: Boo
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = entry.schedule.startTime.format(commonTimeFormatter),
+                                    text = entry.schedule.startText(commonTimeFormatter),
                                     style = TextStyle(color = WidgetSubText, fontSize = 12.sp),
                                     modifier = GlanceModifier.width(44.dp)
                                 )

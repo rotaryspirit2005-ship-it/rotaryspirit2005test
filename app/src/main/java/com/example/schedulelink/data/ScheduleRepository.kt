@@ -27,7 +27,11 @@ private fun DocumentSnapshot.toSchedule(): ScheduleEntity = ScheduleEntity(
     linkedIds = (get("linkedIds") as? List<*>)?.filterIsInstance<String>().orEmpty(),
     photoUrls = (get("photoUrls") as? List<*>)?.filterIsInstance<String>().orEmpty(),
     tagIds = (get("tagIds") as? List<*>)?.filterIsInstance<String>().orEmpty(),
-    location = getString("location").orEmpty()
+    location = getString("location").orEmpty(),
+    allDay = getBoolean("allDay") ?: false,
+    updatedBy = getString("updatedBy"),
+    updatedByName = getString("updatedByName").orEmpty(),
+    updatedAt = getLong("updatedAt") ?: 0L
 )
 
 private fun ScheduleEntity.toMap(): Map<String, Any?> = mapOf(
@@ -39,8 +43,19 @@ private fun ScheduleEntity.toMap(): Map<String, Any?> = mapOf(
     "milestoneId" to milestoneId,
     "photoUrls" to photoUrls,
     "tagIds" to tagIds,
-    "location" to location
-)
+    "location" to location,
+    "allDay" to allDay
+) + editorStamp()
+
+/** 「誰がいつ変えたか」(保存・日付のずらしのたびに付ける)。 */
+private fun editorStamp(): Map<String, Any?> {
+    val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+    return mapOf(
+        "updatedBy" to user?.uid,
+        "updatedByName" to (user?.displayName?.takeIf { it.isNotBlank() } ?: user?.email?.substringBefore("@")).orEmpty(),
+        "updatedAt" to System.currentTimeMillis()
+    )
+}
 
 class ScheduleRepository(
     private val firestore: FirebaseFirestore,
@@ -196,7 +211,7 @@ class ScheduleRepository(
                 null
             }
             if (snap != null && snap.exists()) {
-                ref.update("date", snap.toSchedule().date.plusDays(days).toString())
+                ref.update(mapOf("date" to snap.toSchedule().date.plusDays(days).toString()) + editorStamp())
             }
         }
     }

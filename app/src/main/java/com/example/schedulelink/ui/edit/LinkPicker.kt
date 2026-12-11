@@ -1,5 +1,7 @@
 package com.example.schedulelink.ui.edit
 
+import com.example.schedulelink.data.timeRangeText
+import com.example.schedulelink.data.startText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,7 +90,7 @@ private fun ScheduleEntity.sortKey() = date.toEpochDay() * 24 * 60 + startTime.t
 
 /** 予定の日付と時刻の短い表示(「11月2日(月) 9:00〜10:00」)。 */
 private fun ScheduleEntity.whenText(): String =
-    "${date.format(shortDateFormatter)} ${startTime.format(commonTimeFormatter)}〜${endTime.format(commonTimeFormatter)}"
+    "${date.format(shortDateFormatter)} ${timeRangeText(commonTimeFormatter)}"
 
 /**
  * 候補を中日程ごとにまとめる。並びは「この予定の中日程」→ 大目的の順・中日程の順 → 「中日程なし」。

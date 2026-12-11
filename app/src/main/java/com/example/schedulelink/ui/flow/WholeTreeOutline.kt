@@ -1,5 +1,7 @@
 package com.example.schedulelink.ui.flow
 
+import com.example.schedulelink.data.timeRangeText
+import com.example.schedulelink.data.startText
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -815,7 +817,7 @@ private fun ScheduleOutlineRow(
             // 時刻とタグは1行にまとめる。
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "${schedule.startTime.format(outlineTimeFormatter)}〜${schedule.endTime.format(outlineTimeFormatter)}",
+                    text = schedule.timeRangeText(outlineTimeFormatter),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -874,7 +876,7 @@ private fun LinkOutlineRow(row: OutlineRow.Link, linkColor: Color, onClick: () -
         ) {
             Text(
                 text = (if (link.isLater) "→ " else "← ") +
-                    "${link.schedule.date.format(outlineLinkDateFormatter)} ${link.schedule.startTime.format(outlineTimeFormatter)}",
+                    "${link.schedule.date.format(outlineLinkDateFormatter)} ${link.schedule.startText(outlineTimeFormatter)}",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = linkColor

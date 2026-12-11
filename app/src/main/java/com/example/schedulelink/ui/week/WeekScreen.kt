@@ -1,5 +1,7 @@
 package com.example.schedulelink.ui.week
 
+import com.example.schedulelink.data.timeRangeText
+import com.example.schedulelink.data.startText
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -205,7 +207,7 @@ private fun WeekDayCard(
                 schedules.take(3).forEach { schedule ->
                     Row(modifier = Modifier.padding(top = 4.dp)) {
                         Text(
-                            text = schedule.startTime.format(commonTimeFormatter),
+                            text = schedule.startText(commonTimeFormatter),
                             style = MaterialTheme.typography.bodyMedium.tabularNums(),
                             color = subTextColor,
                             maxLines = 1,

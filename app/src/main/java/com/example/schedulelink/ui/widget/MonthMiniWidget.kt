@@ -1,5 +1,7 @@
 package com.example.schedulelink.ui.widget
 
+import com.example.schedulelink.data.timeRangeText
+import com.example.schedulelink.data.startText
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -819,7 +821,7 @@ private fun ScheduleFlowRowSimple(item: ScheduleWithLinks, onClick: Action) {
     Column(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 3.dp).clickable(onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = item.schedule.startTime.format(timeWidgetFormatter),
+                text = item.schedule.startText(timeWidgetFormatter),
                 style = TextStyle(color = WidgetSubText, fontSize = 12.sp),
                 modifier = GlanceModifier.width(44.dp)
             )
@@ -847,7 +849,7 @@ private fun ScheduleFlowRowSimple(item: ScheduleWithLinks, onClick: Action) {
                 Text(
                     text = (if (next != null) "→ " else "← ") +
                         "${linked.date.format(linkedDateWidgetFormatter)} " +
-                        "${linked.startTime.format(timeWidgetFormatter)} ${linked.title}",
+                        "${linked.startText(timeWidgetFormatter)} ${linked.title}",
                     style = TextStyle(color = WidgetSubText, fontSize = 12.sp),
                     maxLines = 1
                 )

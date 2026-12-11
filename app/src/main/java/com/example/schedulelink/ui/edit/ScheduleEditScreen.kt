@@ -2,6 +2,10 @@ package com.example.schedulelink.ui.edit
 
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.ui.semantics.Role
 import com.example.schedulelink.ui.navigation.DeepLinks
 import androidx.activity.compose.BackHandler
 import com.example.schedulelink.ui.common.DestructiveTextButton
@@ -124,6 +128,7 @@ fun ScheduleEditScreen(
     var tagIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var pendingPhotoUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var repeat by remember { mutableStateOf(Repeat()) }
+    var allDay by remember { mutableStateOf(false) }
 
     LaunchedEffect(copyFromId) {
         if (scheduleId == null && copyFromId != null) {
@@ -133,6 +138,7 @@ fun ScheduleEditScreen(
                 location = schedule.location
                 date = schedule.date
                 startTime = schedule.startTime
+                allDay = schedule.allDay
                 endTime = schedule.endTime
                 milestoneId = schedule.milestoneId
                 tagIds = schedule.tagIds
@@ -165,6 +171,7 @@ fun ScheduleEditScreen(
                 date = schedule.date
                 originalDate = schedule.date
                 startTime = schedule.startTime
+                allDay = schedule.allDay
                 endTime = schedule.endTime
                 linkedIds = links
                 milestoneId = schedule.milestoneId
@@ -176,7 +183,7 @@ fun ScheduleEditScreen(
     }
 
     // 入力を変えたかどうか(戻るときに、捨ててよいか確かめるため)。読み込みが済んだ時点の内容と比べる。
-    val formState = listOf(title, memo, location, date, startTime, endTime, linkedIds, milestoneId, tagIds, pendingPhotoUris, removedPhotoUrls, reminder, repeat)
+    val formState = listOf(title, memo, location, date, startTime, endTime, linkedIds, milestoneId, tagIds, pendingPhotoUris, removedPhotoUrls, reminder, repeat, allDay)
     var baseline by remember { mutableStateOf<List<Any?>?>(null) }
     LaunchedEffect(loaded) { if (loaded && baseline == null) baseline = formState }
     val isDirty = baseline != null && formState != baseline
@@ -211,8 +218,10 @@ fun ScheduleEditScreen(
             memo = memo.trim(),
             location = location.trim(),
             date = date,
-            startTime = startTime,
-            endTime = endTime,
+            // 終日は0:00〜23:59として保存する(並び順で一日の先頭に来る)
+            startTime = if (allDay) LocalTime.MIDNIGHT else startTime,
+            endTime = if (allDay) LocalTime.of(23, 59) else endTime,
+            allDay = allDay,
             milestoneId = milestoneId,
             photoUrls = existingPhotoUrls,
             tagIds = tagIds
@@ -250,7 +259,7 @@ fun ScheduleEditScreen(
             SaveBottomBar(onSave = {
                         when {
                             title.isBlank() -> errorMessage = "タイトルを入力してください"
-                            !endTime.isAfter(startTime) -> errorMessage = "終了時刻は開始時刻より後にしてください"
+                            !allDay && !endTime.isAfter(startTime) -> errorMessage = "終了時刻は開始時刻より後にしてください"
                             canShiftLinked -> {
                                 errorMessage = null
                                 shiftDialog = listOf(ShiftDialogGroup(null, shiftTargets.map { it.toShiftDialogItem(dayShift) }))
@@ -316,7 +325,18 @@ fun ScheduleEditScreen(
                     )
                 }
 
+                // 終日: 引き渡し日や工事の期間など、時刻のない予定
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(value = allDay, role = Role.Switch, onValueChange = { allDay = it }),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("終日(時刻を決めない)", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Switch(checked = allDay, onCheckedChange = null)
+                }
+                if (!allDay) Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -335,7 +355,7 @@ fun ScheduleEditScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                if (!endTime.isAfter(startTime)) {
+                if (!allDay && !endTime.isAfter(startTime)) {
                     Text(
                         text = "終了時刻は開始時刻より後にしてください",
                         style = MaterialTheme.typography.bodySmall,

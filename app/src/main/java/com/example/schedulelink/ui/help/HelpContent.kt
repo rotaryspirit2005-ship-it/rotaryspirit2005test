@@ -184,7 +184,7 @@ enum class HelpTopic(val label: String, val pages: List<HelpPage>) {
         listOf(
             HelpPage(
                 "タイトルと日時を決めるだけ",
-                "場所・メモ・タグ・写真はあとからでも大丈夫です。",
+                "場所・メモ・タグ・写真はあとからでも大丈夫です。時刻のない予定(引き渡し日など)は「終日」をオンにします。",
                 HelpArt.Form
             ),
             HelpPage(

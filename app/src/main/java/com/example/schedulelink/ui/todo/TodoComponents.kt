@@ -1,5 +1,7 @@
 package com.example.schedulelink.ui.todo
 
+import com.example.schedulelink.data.timeRangeText
+import com.example.schedulelink.data.startText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -356,7 +358,7 @@ internal fun SchedulePickerDialog(
                     }
                     items(daySchedules, key = { it.id }) { schedule ->
                         PickerRow(
-                            label = "${schedule.startTime.format(commonTimeFormatter)} ${schedule.title}",
+                            label = "${schedule.startText(commonTimeFormatter)} ${schedule.title}",
                             selected = schedule.id == selectedId,
                             onClick = { onSelect(schedule.id) }
                         )

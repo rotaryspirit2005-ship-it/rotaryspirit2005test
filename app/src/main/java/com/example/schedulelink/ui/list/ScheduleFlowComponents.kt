@@ -1,5 +1,7 @@
 package com.example.schedulelink.ui.list
 
+import com.example.schedulelink.data.timeRangeText
+import com.example.schedulelink.data.startText
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -319,7 +321,7 @@ private fun MainScheduleCard(
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             Text(
-                text = "${schedule.startTime.format(timeFormatter)}〜${schedule.endTime.format(timeFormatter)}",
+                text = schedule.timeRangeText(timeFormatter),
                 style = MaterialTheme.typography.labelLarge.tabularNums(),
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary
@@ -375,9 +377,9 @@ private fun ScheduleBranchChip(target: ScheduleEntity, onClick: () -> Unit, modi
     ) {
         Text(
             text = if (target.date == LocalDate.now()) {
-                target.startTime.format(timeFormatter)
+                target.startText(timeFormatter)
             } else {
-                "${target.date.dayOfMonth}日 ${target.startTime.format(timeFormatter)}"
+                "${target.date.dayOfMonth}日 ${target.startText(timeFormatter)}"
             },
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,

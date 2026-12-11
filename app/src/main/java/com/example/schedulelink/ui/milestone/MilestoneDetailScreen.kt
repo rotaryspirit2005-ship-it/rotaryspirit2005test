@@ -1,5 +1,7 @@
 package com.example.schedulelink.ui.milestone
 
+import com.example.schedulelink.data.timeRangeText
+import com.example.schedulelink.data.startText
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -171,7 +173,7 @@ private fun ScheduleRow(schedule: ScheduleEntity, onClick: () -> Unit, modifier:
         Column(modifier = Modifier.padding(horizontal = Dimens.ListItemPaddingH, vertical = Dimens.ListItemPaddingV)) {
             Text(
                 "${schedule.date.format(commonDateFormatter)} " +
-                    "${schedule.startTime.format(commonTimeFormatter)}〜${schedule.endTime.format(commonTimeFormatter)}",
+                    schedule.timeRangeText(commonTimeFormatter),
                 style = MaterialTheme.typography.labelLarge.tabularNums(),
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary

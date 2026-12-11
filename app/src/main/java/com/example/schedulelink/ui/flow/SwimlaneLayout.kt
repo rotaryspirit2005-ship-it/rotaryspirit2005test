@@ -1,5 +1,7 @@
 package com.example.schedulelink.ui.flow
 
+import com.example.schedulelink.data.timeRangeText
+import com.example.schedulelink.data.startText
 import com.example.schedulelink.data.GoalEntity
 import com.example.schedulelink.data.GoalType
 import com.example.schedulelink.data.MilestoneEntity
@@ -119,7 +121,7 @@ internal fun chipLabelOf(schedule: ScheduleEntity, tier: ZoomTier): String = whe
     ZoomTier.OVERVIEW -> ""
     ZoomTier.NORMAL -> schedule.title
     ZoomTier.DETAIL -> "${schedule.title} ${schedule.date.format(chipDateFormat)}"
-    ZoomTier.DAY -> "${schedule.title} ${schedule.startTime.format(chipTimeFormat)}"
+    ZoomTier.DAY -> if (schedule.allDay) schedule.title else "${schedule.title} ${schedule.startTime.format(chipTimeFormat)}"
 }
 
 /** 点(8dp)+間隔+文字の幅+タグの点の幅(dp)。[textScale]は文字の大きさの設定。 */

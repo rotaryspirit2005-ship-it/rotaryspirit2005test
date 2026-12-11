@@ -59,6 +59,8 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.DropdownMenu
@@ -178,6 +180,11 @@ fun MonthScreen(
 ) {
     val schedulesByDate by viewModel.schedulesByDate.collectAsState()
     val checklistsBySchedule by viewModel.checklistsBySchedule.collectAsState()
+    // 家族が変えた予定(前に見たとき以降)
+    val familyChanges by viewModel.familyChanges.collectAsState()
+    val changesContext = LocalContext.current.applicationContext
+    LaunchedEffect(Unit) { viewModel.initChangesSeen(changesContext) }
+    var showFamilyChanges by remember { mutableStateOf<List<ScheduleEntity>?>(null) }
     // タグでの絞り込み(「パパの予定だけ」など)。削除済みのタグが残っていても無視する。
     val tagController = LocalTagController.current
     var tagFilter by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -420,6 +427,18 @@ fun MonthScreen(
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            if (familyChanges.isNotEmpty()) {
+                FamilyChangesBanner(
+                    count = familyChanges.size,
+                    names = familyChanges.map { it.updatedByName }.filter { it.isNotBlank() }.distinct(),
+                    onShow = {
+                        showFamilyChanges = familyChanges
+                        viewModel.markChangesSeen(changesContext)
+                    },
+                    onDismiss = { viewModel.markChangesSeen(changesContext) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
             val bannerInfo = latestUpdate
             if (showUpdateBanner && bannerInfo != null) {
                 UpdateBanner(
@@ -539,6 +558,39 @@ fun MonthScreen(
             dismissButton = {
                 TextButton(onClick = { showPhotoFeatureWarning = false }) { Text("キャンセル") }
             }
+        )
+    }
+
+    showFamilyChanges?.let { changes ->
+        AlertDialog(
+            onDismissRequest = { showFamilyChanges = null },
+            title = { Text("家族が変えた予定") },
+            text = {
+                Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    changes.forEach { schedule ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .clickable {
+                                    showFamilyChanges = null
+                                    onScheduleClick(schedule.id)
+                                }
+                                .padding(vertical = 6.dp)
+                        ) {
+                            Text(schedule.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "${schedule.date.format(selectedDateFormatter)} ・ " +
+                                    listOfNotNull(schedule.updatedByName.takeIf { it.isNotBlank() }?.let { "${it}さん" }, changeTimeText(schedule.updatedAt))
+                                        .joinToString(" "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showFamilyChanges = null }) { Text("閉じる") } }
         )
     }
 
@@ -909,4 +961,37 @@ private fun DayCell(
             }
         }
     }
+}
+
+/** 家族の変更を知らせる、閉じられるお知らせ。 */
+@Composable
+private fun FamilyChangesBanner(count: Int, names: List<String>, onShow: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = (if (names.isNotEmpty()) names.joinToString("・") { "${it}さん" } + "が" else "家族が") + "予定を${count}件変えました",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onDismiss) { Text("閉じる") }
+            TextButton(onClick = onShow) { Text("見る") }
+        }
+    }
+}
+
+/** 変えた時刻の短い表示(「12/11 16:40」)。 */
+private fun changeTimeText(millis: Long): String? = if (millis <= 0L) {
+    null
+} else {
+    DateTimeFormatter.ofPattern("M/d H:mm", Locale.JAPAN).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(millis))
 }
