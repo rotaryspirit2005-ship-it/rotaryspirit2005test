@@ -67,21 +67,49 @@ data class Reminder(val option: ReminderOption, val minutesBefore: Long = 0) {
 class ReminderPreferences(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("reminder_prefs", Context.MODE_PRIVATE)
 
+    /**
+     * いつもの通知(この端末の、すべての予定に付ける通知)。家族が入れた予定にも付く。
+     * 予定ごとに選んだ通知(「なし」も含む)があれば、そちらが優先される。
+     */
+    var defaultReminder: Reminder?
+        get() = prefs.getString("default_opt", null)
+            ?.let { name -> ReminderOption.entries.firstOrNull { it.name == name } }
+            ?.let { Reminder(it) }
+        set(value) {
+            prefs.edit().apply {
+                if (value == null) remove("default_opt") else putString("default_opt", value.option.name)
+            }.apply()
+        }
+
+    /** 予定ごとに選んだ通知。選んでいなければ、いつもの通知。 */
     fun reminderOf(scheduleId: String): Reminder? {
-        val option = prefs.getString("opt_$scheduleId", null)
-            ?.let { name -> ReminderOption.entries.firstOrNull { it.name == name } } ?: return null
+        val name = prefs.getString("opt_$scheduleId", null) ?: return defaultReminder
+        if (name == NONE) return null
+        val option = ReminderOption.entries.firstOrNull { it.name == name } ?: return defaultReminder
         return Reminder(option, prefs.getLong("min_$scheduleId", 0L))
     }
 
+    /** この予定の通知が、いつもの通知に従っているか(予定ごとに選んでいないか)。 */
+    fun followsDefault(scheduleId: String): Boolean = !prefs.contains("opt_$scheduleId") && defaultReminder != null
+
+    /** 予定ごとの通知を保存する。いつもの通知と同じなら、いつもの通知に従う(あとで変えたら一緒に変わる)。 */
     fun setReminder(scheduleId: String, reminder: Reminder?) {
+        val default = defaultReminder
         prefs.edit().apply {
-            if (reminder == null) {
-                remove("opt_$scheduleId")
-                remove("min_$scheduleId")
-                remove("at_$scheduleId")
-            } else {
-                putString("opt_$scheduleId", reminder.option.name)
-                putLong("min_$scheduleId", reminder.minutesBefore)
+            when {
+                reminder == default -> {
+                    remove("opt_$scheduleId")
+                    remove("min_$scheduleId")
+                }
+                reminder == null -> {
+                    // いつもの通知があるときに「なし」を選んだら、この予定だけ通知しない
+                    putString("opt_$scheduleId", NONE)
+                    remove("min_$scheduleId")
+                }
+                else -> {
+                    putString("opt_$scheduleId", reminder.option.name)
+                    putLong("min_$scheduleId", reminder.minutesBefore)
+                }
             }
         }.apply()
     }
@@ -99,6 +127,14 @@ class ReminderPreferences(context: Context) {
 
     fun scheduleIdsWithReminder(): List<String> =
         prefs.all.keys.filter { it.startsWith("opt_") }.map { it.removePrefix("opt_") }
+
+    /** 通知を予約したことのある予定(いつもの通知で予約したものも含む)。 */
+    fun scheduleIdsWithScheduledAt(): List<String> =
+        prefs.all.keys.filter { it.startsWith("at_") }.map { it.removePrefix("at_") }
+
+    private companion object {
+        const val NONE = "NONE"
+    }
 }
 
 /** 通知の予約・取り消し。予定が変わったら、[reconcile]で時刻を合わせ直す。 */
@@ -113,7 +149,8 @@ class ReminderScheduler(context: Context) {
     fun schedule(schedule: ScheduleEntity) {
         val reminder = prefs.reminderOf(schedule.id)
         if (reminder == null) {
-            cancel(schedule.id)
+            // 予約していなければ何もしない(いつもの通知のために全部の予定を見るので、無駄な取り消しを省く)
+            if (prefs.scheduledAt(schedule.id) != 0L) cancel(schedule.id)
             return
         }
         val at = reminder.triggerAt(schedule).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -138,7 +175,14 @@ class ReminderScheduler(context: Context) {
     /** 家族の変更や日付のずらしも反映するため、通知を選んだ予定の時刻を合わせ直す。 */
     fun reconcile(schedules: List<ScheduleEntity>) {
         val byId = schedules.associateBy { it.id }
-        prefs.scheduleIdsWithReminder().forEach { id ->
+        val ids = if (prefs.defaultReminder != null) {
+            // いつもの通知があるときは、これからの予定すべてが対象(家族が入れた予定にも付ける)
+            val today = java.time.LocalDate.now()
+            schedules.filter { !it.date.isBefore(today.minusDays(1)) }.map { it.id }
+        } else {
+            emptyList()
+        } + prefs.scheduleIdsWithReminder() + prefs.scheduleIdsWithScheduledAt()
+        ids.toSet().forEach { id ->
             val schedule = byId[id]
             if (schedule == null) cancel(id) else schedule(schedule)
         }

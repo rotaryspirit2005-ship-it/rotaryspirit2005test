@@ -159,6 +159,10 @@ fun ScheduleNavHost(
             val date = pendingDestination!!.substringAfter("/")
             DeepLinks.pending.value = null
             navController.navigate("edit?date=$date")
+        } else if (pendingDestination == DeepLinks.SHARE) {
+            // 他のアプリの「共有」から: 受け取った文章を入れた、予定の追加画面を開く
+            DeepLinks.pending.value = null
+            navController.navigate("edit")
         } else if (pendingDestination == DeepLinks.UPDATE) {
             // 「新しいバージョンがあります」の通知から: 月画面に戻って更新のお知らせを開く
             DeepLinks.pending.value = null

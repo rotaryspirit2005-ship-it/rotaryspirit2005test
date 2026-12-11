@@ -9,6 +9,7 @@ import com.example.schedulelink.data.TodoRepository
 import com.example.schedulelink.data.ChecklistEntity
 import com.example.schedulelink.data.ChecklistRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,13 @@ class MonthViewModel(
     val openTodoCount: StateFlow<Int> = todoRepository.allTodos()
         .map { todos -> todos.count { !it.done } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /** いつもの通知を変えたあと、すべての予定の通知を合わせ直す。 */
+    fun reconcileReminders(context: android.content.Context) {
+        viewModelScope.launch {
+            runCatching { com.example.schedulelink.reminder.ReminderScheduler(context).reconcile(repository.allSchedulesOnce()) }
+        }
+    }
 
     private val _currentMonth = MutableStateFlow(YearMonth.now())
     val currentMonth: StateFlow<YearMonth> = _currentMonth.asStateFlow()

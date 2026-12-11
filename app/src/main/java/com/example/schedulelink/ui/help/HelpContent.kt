@@ -44,7 +44,7 @@ enum class HelpTopic(val label: String, val pages: List<HelpPage>) {
             ),
             HelpPage(
                 "＋で予定を追加",
-                "右下の＋ボタンから、選んでいる日に予定を作れます。",
+                "右下の＋ボタンから、選んでいる日に予定を作れます。ホーム画面のウィジェットの「＋」からもすぐ追加できます。︙の「いつもの通知」で、家族が入れた予定にも通知を付けられます。",
                 HelpArt.Fab
             ),
             HelpPage(
@@ -196,6 +196,11 @@ enum class HelpTopic(val label: String, val pages: List<HelpPage>) {
                 "日付を変えるとまとめてずらせる",
                 "リンクした予定があれば、保存のときに1件ずつ「ずらす・ずらさない」を選べます。時刻はそのままです。",
                 HelpArt.DateShift
+            ),
+            HelpPage(
+                "くり返し・共有から作る",
+                "新しい予定は「くり返し」で毎週・2週間ごと・毎月の予定をまとめて作れます。LINEやメールの文章を「共有」→「Slatchで予定にする」で送ると、日付や時刻を読み取って入力画面が開きます。",
+                HelpArt.Form
             )
         )
     ),

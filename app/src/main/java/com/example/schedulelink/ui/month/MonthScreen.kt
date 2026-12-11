@@ -1,5 +1,13 @@
 package com.example.schedulelink.ui.month
 
+import com.example.schedulelink.reminder.Reminder
+import com.example.schedulelink.reminder.ReminderOption
+import com.example.schedulelink.reminder.ReminderPreferences
+import com.example.schedulelink.reminder.canPostNotifications
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.RadioButton
+import androidx.compose.material.icons.outlined.Notifications
 import com.example.schedulelink.update.AppUpdateState
 import com.example.schedulelink.update.CheckForUpdatesOnStart
 import com.example.schedulelink.update.ManualUpdateCheck
@@ -29,6 +37,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +51,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.filled.ViewWeek
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.ChevronRight
@@ -111,6 +121,7 @@ import com.example.schedulelink.ui.tag.matchesTagFilter
 import com.example.schedulelink.ui.theme.LocalIsDarkTheme
 import com.example.schedulelink.ui.theme.tagColor
 import com.example.schedulelink.ui.theme.weekendColor
+import com.example.schedulelink.ui.common.japaneseHolidayName
 import com.example.schedulelink.ui.theme.Motion
 import com.example.schedulelink.ui.theme.fadeThrough
 import java.time.Instant
@@ -250,6 +261,11 @@ fun MonthScreen(
         updateSnoozeTick++
     }
     var showWidgetLog by remember { mutableStateOf(false) }
+    // いつもの通知(この端末の、すべての予定に付ける通知)
+    var showDefaultReminder by remember { mutableStateOf(false) }
+    val reminderContext = LocalContext.current.applicationContext
+    val reminderPrefsForDefault = remember { ReminderPreferences(reminderContext) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -344,6 +360,11 @@ fun MonthScreen(
                             onClick = { showMenu = false; onPlanTableClick() }
                         )
                         HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("いつもの通知(すべての予定)") },
+                            leadingIcon = { Icon(Icons.Outlined.Notifications, contentDescription = null) },
+                            onClick = { showMenu = false; showDefaultReminder = true }
+                        )
                         DropdownMenuItem(
                             text = { Text("家族グループの設定") },
                             onClick = { showMenu = false; onFamilySettingsClick() }
@@ -450,7 +471,12 @@ fun MonthScreen(
                     dayAll.copy(items = dayAll.items.filter { matchesTagFilter(it.schedule.tagIds, activeTagFilter, knownTagIds) })
                 }
                 Column(modifier = Modifier.fillMaxSize()) {
-                    SelectedDayHeading(day, openTodoCount = openTodoCount, onTodoClick = onTodoListClick)
+                    SelectedDayHeading(
+                        day,
+                        openTodoCount = openTodoCount,
+                        onTodoClick = onTodoListClick,
+                        onWeekClick = { onDayClick(day.date) }
+                    )
                     // その日の予定につながったチェックリスト(施主検査など)への近道。
                     val dayChecklists = day.items.flatMap { checklistsBySchedule[it.schedule.id].orEmpty() }.distinctBy { it.id }
                     if (dayChecklists.isNotEmpty()) {
@@ -513,6 +539,46 @@ fun MonthScreen(
             dismissButton = {
                 TextButton(onClick = { showPhotoFeatureWarning = false }) { Text("キャンセル") }
             }
+        )
+    }
+
+    if (showDefaultReminder) {
+        val current = reminderPrefsForDefault.defaultReminder?.option
+        AlertDialog(
+            onDismissRequest = { showDefaultReminder = false },
+            title = { Text("いつもの通知") },
+            text = {
+                Column {
+                    Text(
+                        "家族が入れた予定も含めて、すべての予定にこの通知を付けます(この端末だけ)。予定ごとに選んだ通知があれば、そちらが優先されます。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    (listOf<ReminderOption?>(null) + ReminderOption.entries.filter { it != ReminderOption.Custom }).forEach { option ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable {
+                                    showDefaultReminder = false
+                                    reminderPrefsForDefault.defaultReminder = option?.let { Reminder(it) }
+                                    viewModel.reconcileReminders(reminderContext)
+                                    if (option != null && !canPostNotifications(reminderContext) &&
+                                        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
+                                    ) {
+                                        notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = option == current, onClick = null)
+                            Text(option?.label ?: "なし(予定ごとに選ぶ)", modifier = Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showDefaultReminder = false }) { Text("閉じる") } }
         )
     }
 
@@ -585,7 +651,7 @@ fun MonthScreen(
 }
 
 @Composable
-private fun SelectedDayHeading(day: DaySchedules, openTodoCount: Int, onTodoClick: () -> Unit) {
+private fun SelectedDayHeading(day: DaySchedules, openTodoCount: Int, onTodoClick: () -> Unit, onWeekClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -604,6 +670,15 @@ private fun SelectedDayHeading(day: DaySchedules, openTodoCount: Int, onTodoClic
                 Spacer(modifier = Modifier.width(8.dp))
                 TodayBadge()
             }
+            japaneseHolidayName(day.date)?.let { holiday ->
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = holiday,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = weekendColor(0),
+                    maxLines = 1
+                )
+            }
             if (day.loaded && day.items.isNotEmpty()) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -612,6 +687,10 @@ private fun SelectedDayHeading(day: DaySchedules, openTodoCount: Int, onTodoClic
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+        // 週表示への入口(月のマスを指2本で広げる操作に気づかなくても行けるように)。
+        IconButton(onClick = onWeekClick) {
+            Icon(Icons.Default.ViewWeek, contentDescription = "この週を週表示で見る")
         }
         // やること一覧への入口。上部バーは矢印付きの年月で幅に余裕がないため、ここに置く。
         AssistChip(
@@ -713,7 +792,8 @@ private fun MonthGrid(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .aspectRatio(1f)
+                            // 少し横長にして、下の予定一覧に見える件数を増やす
+                            .aspectRatio(1.15f)
                             // 2dpずつ削ると小型端末で48dpのタップ推奨サイズを
                             // わずかに下回ることがあるため、1dpに減らして確保する。
                             .padding(1.dp)
@@ -806,8 +886,9 @@ private fun DayCell(
                 fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
                 color = when {
                     isToday -> MaterialTheme.colorScheme.onPrimary
-                    isSelected -> weekendColor(columnIndex).takeOrElse { MaterialTheme.colorScheme.onPrimaryContainer }
-                    else -> weekendColor(columnIndex).takeOrElse { MaterialTheme.colorScheme.onSurface }
+                    // 祝日は日曜と同じ色にする
+                    isSelected -> weekendColor(if (japaneseHolidayName(date) != null) 0 else columnIndex).takeOrElse { MaterialTheme.colorScheme.onPrimaryContainer }
+                    else -> weekendColor(if (japaneseHolidayName(date) != null) 0 else columnIndex).takeOrElse { MaterialTheme.colorScheme.onSurface }
                 }
             )
         }

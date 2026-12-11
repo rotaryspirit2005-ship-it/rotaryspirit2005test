@@ -2,6 +2,7 @@ package com.example.schedulelink.ui.edit
 
 import android.net.Uri
 import android.widget.Toast
+import com.example.schedulelink.ui.navigation.DeepLinks
 import androidx.activity.compose.BackHandler
 import com.example.schedulelink.ui.common.DestructiveTextButton
 import androidx.compose.foundation.clickable
@@ -108,7 +109,10 @@ fun ScheduleEditScreen(
     val context = LocalContext.current
     // 通知の選択はこの端末だけに保存する(家族には共有しない)
     val reminderPrefs = remember { ReminderPreferences(context) }
-    var reminder by remember { mutableStateOf((scheduleId ?: copyFromId)?.let { reminderPrefs.reminderOf(it) }) }
+    // 新しい予定は、いつもの通知(設定していれば)から始める
+    var reminder by remember {
+        mutableStateOf((scheduleId ?: copyFromId)?.let { reminderPrefs.reminderOf(it) } ?: reminderPrefs.defaultReminder.takeIf { scheduleId == null })
+    }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     var showDatePicker by remember { mutableStateOf(false) }
@@ -119,6 +123,7 @@ fun ScheduleEditScreen(
     var removedPhotoUrls by remember { mutableStateOf<List<String>>(emptyList()) }
     var tagIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var pendingPhotoUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var repeat by remember { mutableStateOf(Repeat()) }
 
     LaunchedEffect(copyFromId) {
         if (scheduleId == null && copyFromId != null) {
@@ -133,6 +138,21 @@ fun ScheduleEditScreen(
                 tagIds = schedule.tagIds
                 loaded = true
             }
+        }
+    }
+
+    // 他のアプリの「共有」から来たとき: 1行目をタイトル、全文をメモに入れ、日付・時刻が読めれば入れておく
+    LaunchedEffect(Unit) {
+        if (scheduleId != null || copyFromId != null) return@LaunchedEffect
+        val shared = DeepLinks.sharedText.value ?: return@LaunchedEffect
+        DeepLinks.sharedText.value = null
+        val guess = guessFromSharedText(shared)
+        title = guess.title
+        memo = shared.trim()
+        guess.date?.let { date = it }
+        guess.start?.let { start ->
+            startTime = start
+            endTime = if (start.isAfter(LocalTime.of(22, 59))) LocalTime.of(23, 59) else start.plusHours(1)
         }
     }
 
@@ -156,7 +176,7 @@ fun ScheduleEditScreen(
     }
 
     // 入力を変えたかどうか(戻るときに、捨ててよいか確かめるため)。読み込みが済んだ時点の内容と比べる。
-    val formState = listOf(title, memo, location, date, startTime, endTime, linkedIds, milestoneId, tagIds, pendingPhotoUris, removedPhotoUrls, reminder)
+    val formState = listOf(title, memo, location, date, startTime, endTime, linkedIds, milestoneId, tagIds, pendingPhotoUris, removedPhotoUrls, reminder, repeat)
     var baseline by remember { mutableStateOf<List<Any?>?>(null) }
     LaunchedEffect(loaded) { if (loaded && baseline == null) baseline = formState }
     val isDirty = baseline != null && formState != baseline
@@ -210,6 +230,15 @@ fun ScheduleEditScreen(
             }
             reminderPrefs.setReminder(it, reminder)
             ReminderScheduler(context).schedule(schedule.copy(id = it))
+            // くり返し: 2回目以降をまとめて作る(通知も同じものを付ける)
+            val repeatDates = if (scheduleId == null) repeat.followingDates(date) else emptyList()
+            if (repeatDates.isNotEmpty()) {
+                viewModel.createRepeats(schedule.copy(id = "", photoUrls = emptyList()), repeatDates).forEach { copy ->
+                    reminderPrefs.setReminder(copy.id, reminder)
+                    ReminderScheduler(context).schedule(copy)
+                }
+                Toast.makeText(context, "くり返しの予定をほかに${repeatDates.size}件作りました", Toast.LENGTH_SHORT).show()
+            }
             onSaved(it)
         }
     }
@@ -315,6 +344,10 @@ fun ScheduleEditScreen(
                 }
 
                 ReminderField(reminder = reminder, date = date, startTime = startTime, onChange = { reminder = it })
+                // くり返しは新しく作るときだけ(作った後は1件ずつの予定になる)
+                if (scheduleId == null) {
+                    RepeatField(repeat = repeat, date = date, onChange = { repeat = it })
+                }
 
                 OutlinedTextField(
                     value = location,

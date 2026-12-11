@@ -16,6 +16,10 @@ object DeepLinks {
     const val DETAIL = "detail"
     const val UPDATE = "update"
     const val ADD = "add"
+    const val SHARE = "share"
+
+    /** 他のアプリの「共有」で受け取った文章(予定の追加画面が1度だけ使う)。 */
+    val sharedText = MutableStateFlow<String?>(null)
 
     val pending = MutableStateFlow<String?>(null)
 
@@ -55,6 +59,11 @@ object DeepLinks {
 
     /** 開く画面。予定の詳細は「detail/予定のID」、それ以外は画面の名前だけ。 */
     fun destinationOf(intent: Intent?): String? {
+        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() } ?: return null
+            sharedText.value = text
+            return SHARE
+        }
         val data = intent?.data?.takeIf { it.scheme == "schedulelink" } ?: return null
         val host = data.host ?: return null
         val id = data.pathSegments.firstOrNull()

@@ -439,10 +439,11 @@ fun ChecklistScreen(
                 onSave = { updated, newPhotos, removedPhotos ->
                     findingEdit = null
                     launchSafely {
-                        val withId = if (updated.id.isBlank()) updated.copy(id = newChecklistId()) else updated
+                        val isNew = updated.id.isBlank()
+                        val withId = if (isNew) updated.copy(id = newChecklistId(), photoUrls = emptyList()) else updated
                         // 先に文字だけ保存し(写真の送信に時間がかかっても内容が残るように)、写真はあとから足す。
-                        // 写真は写真の欄だけを書き換え、送っている間の家族の変更を消さない。
-                        repository.saveFinding(current.id, withId)
+                        // 既存の指摘は文字の欄だけ、写真は写真の欄だけを書き換え、家族の変更を消さない。
+                        if (isNew) repository.saveFinding(current.id, withId) else repository.updateFindingText(current.id, withId)
                         if (newPhotos.isNotEmpty() || removedPhotos.isNotEmpty()) {
                             if (newPhotos.isNotEmpty()) scope.launch { snackbar.showSnackbar("写真を送っています…") }
                             val uploaded = newPhotos.map { uri -> photoStorageRepository.upload("checklists", current.id, uri) }
@@ -460,7 +461,7 @@ fun ChecklistScreen(
                         findingEdit = null
                         launchSafely {
                             // 編集中の内容も指摘として残す(写真は追加前のまま)
-                            repository.saveFinding(current.id, target)
+                            repository.updateFindingText(current.id, target)
                             todoRepository.saveTodo(
                                 TodoEntity(
                                     title = "指摘No.${target.no} " + listOf(target.place, target.content).filter { it.isNotBlank() }.joinToString("："),

@@ -172,6 +172,16 @@ class ChecklistRepository(
         }.await()
     }
 
+    /** 既存の指摘の文字の欄だけを書き換える(写真の欄は触らない)。 */
+    suspend fun updateFindingText(id: String, finding: ChecklistFinding) {
+        collection.document(id).update(
+            FieldPath.of("findings", finding.id, "place"), finding.place,
+            FieldPath.of("findings", finding.id, "content"), finding.content,
+            FieldPath.of("findings", finding.id, "action"), finding.action,
+            FieldPath.of("findings", finding.id, "rechecked"), finding.rechecked
+        ).await()
+    }
+
     suspend fun setFindingRechecked(id: String, findingId: String, rechecked: Boolean) {
         collection.document(id).update(FieldPath.of("findings", findingId, "rechecked"), rechecked).await()
     }

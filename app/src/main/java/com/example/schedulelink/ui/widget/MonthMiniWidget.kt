@@ -409,7 +409,7 @@ private fun MonthMiniWidgetContent(data: MonthWidgetData, selectedDate: LocalDat
             .cornerRadius(16.dp)
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        // 1. ヘッダー「‹ 2026年9月 › 今日 更新」(子は最大5個)。アプリ本体の月表示と同じく
+        // 1. ヘッダー「‹ 2026年9月 › 今日 ＋ 更新」(子は最大6個)。アプリ本体の月表示と同じく
         //    矢印で年月を挟む。年月は残りの幅を取って中央寄せにし、文字幅で矢印が動かないようにする。
         Row(
             modifier = GlanceModifier.fillMaxWidth().height(32.dp),

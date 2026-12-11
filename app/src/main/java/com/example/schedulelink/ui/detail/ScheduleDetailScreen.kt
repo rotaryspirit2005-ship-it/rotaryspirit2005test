@@ -213,7 +213,8 @@ fun ScheduleDetailScreen(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            "通知: ${reminderLabel(reminder, current.date, current.startTime)}(この端末)",
+                            "通知: ${reminderLabel(reminder, current.date, current.startTime)}" +
+                                (if (reminderPrefs.followsDefault(current.id)) "(いつもの通知・この端末)" else "(この端末)"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 6.dp)

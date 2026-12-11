@@ -169,6 +169,17 @@ class ScheduleRepository(
     }
 
     /**
+     * くり返しの予定(2回目以降)をまとめて作る。完了は待たない(画面を閉じても端末に保留され、
+     * 通信が戻れば反映される)。リンクは付けない。作った予定(IDつき)を返す。
+     */
+    fun createCopies(base: ScheduleEntity, dates: List<java.time.LocalDate>): List<ScheduleEntity> = dates.map { date ->
+        val ref = collection.document()
+        val copy = base.copy(id = ref.id, date = date)
+        ref.set(copy.toMap() + mapOf("linkedIds" to emptyList<String>()))
+        copy
+    }
+
+    /**
      * 指定した予定の日付を[days]日ずらす(負なら前へ)。書き込みは完了を待たない(オフラインで
      * 応答待ちになり保存まで止まらないようにするため。端末に保留され、通信が戻れば反映される)。
      * 相手が見つからない・読めない場合は、その予定だけ飛ばす。予定ごとに独立して書くので、

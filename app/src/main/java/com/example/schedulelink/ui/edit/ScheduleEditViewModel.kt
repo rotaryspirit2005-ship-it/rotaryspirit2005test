@@ -35,6 +35,10 @@ class ScheduleEditViewModel(
     val allGoals: StateFlow<List<GoalEntity>> = goalRepository.allGoals()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** くり返しの2回目以降を作る(完了は待たない)。作った予定を返す。 */
+    fun createRepeats(base: ScheduleEntity, dates: List<java.time.LocalDate>): List<ScheduleEntity> =
+        repository.createCopies(base, dates)
+
     fun loadForEdit(id: String, onLoaded: (ScheduleEntity, Set<String>) -> Unit) {
         viewModelScope.launch {
             val schedule = repository.scheduleById(id).first()
