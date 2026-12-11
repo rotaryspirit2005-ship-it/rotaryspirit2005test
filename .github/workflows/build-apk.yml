@@ -15,6 +15,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # アプリ内の「更新内容」に最近のコミットの題名を載せるため、少し履歴を取る
+          fetch-depth: 40
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -38,10 +41,34 @@ jobs:
       - name: Rename APK for release
         run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/schedule-link-debug.apk
 
+      # アプリが「新しい版があるか」を調べるための情報(版の番号と、最近の更新内容)
+      - name: Write version info for in-app update check
+        run: |
+          git log -40 --format='%ct%x09%H%x09%s' > commits.txt
+          python3 - <<'PY'
+          import json, os
+          notes = []
+          for line in open("commits.txt", encoding="utf-8"):
+              parts = line.rstrip("\n").split("\t", 2)
+              if len(parts) == 3 and parts[2]:
+                  notes.append({"time": int(parts[0]) * 1000, "sha": parts[1][:7], "text": parts[2]})
+          run = int(os.environ["GITHUB_RUN_NUMBER"])
+          info = {
+              "versionCode": run,
+              "versionName": f"1.0.{run}",
+              "sha": os.environ["GITHUB_SHA"][:7],
+              "notes": notes,
+          }
+          with open("app/build/outputs/apk/debug/version.json", "w", encoding="utf-8") as f:
+              json.dump(info, f, ensure_ascii=False)
+          PY
+
       - name: Publish/update debug release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: debug-build
           name: "Debug build (latest)"
-          body: "スマホから直接ダウンロードしてインストールできるデバッグ用APKです。最新のpushで自動更新されます。"
-          files: app/build/outputs/apk/debug/schedule-link-debug.apk
+          body: "スマホから直接ダウンロードしてインストールできるデバッグ用APKです。最新のpushで自動更新されます。アプリの︙メニュー「アップデートを確認」からも更新できます。"
+          files: |
+            app/build/outputs/apk/debug/schedule-link-debug.apk
+            app/build/outputs/apk/debug/version.json

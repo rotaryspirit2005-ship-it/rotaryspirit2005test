@@ -154,6 +154,11 @@ fun ScheduleNavHost(
         } else if (pendingDestination == DeepLinks.WHOLE_MAP) {
             DeepLinks.pending.value = null
             navController.navigate(ROUTE_WHOLE_TREE_TIMELINE) { launchSingleTop = true }
+        } else if (pendingDestination == DeepLinks.UPDATE) {
+            // 「新しいバージョンがあります」の通知から: 月画面に戻って更新のお知らせを開く
+            DeepLinks.pending.value = null
+            navController.popBackStack(ROUTE_MONTH, inclusive = false)
+            com.example.schedulelink.update.AppUpdateState.openDialog.value = true
         } else if (pendingDestination?.startsWith("${DeepLinks.DETAIL}/") == true) {
             // 通知から、その予定の詳細を開く
             val target = pendingDestination

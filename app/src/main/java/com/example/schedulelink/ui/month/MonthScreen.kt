@@ -1,5 +1,14 @@
 package com.example.schedulelink.ui.month
 
+import com.example.schedulelink.update.AppUpdateState
+import com.example.schedulelink.update.CheckForUpdatesOnStart
+import com.example.schedulelink.update.ManualUpdateCheck
+import com.example.schedulelink.update.UpdateBanner
+import com.example.schedulelink.update.UpdateDialog
+import com.example.schedulelink.update.UpdateInfo
+import com.example.schedulelink.update.UpdatePreferences
+import com.example.schedulelink.update.fetchLatestUpdate
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -213,6 +222,29 @@ fun MonthScreen(
     var showMenu by remember { mutableStateOf(false) }
     var showPhotoFeatureWarning by remember { mutableStateOf(false) }
     var showVersionInfo by remember { mutableStateOf(false) }
+    // アプリの更新: 月画面を開いたときに調べ、新しい版があれば上にお知らせを出す。
+    CheckForUpdatesOnStart()
+    val latestUpdate by AppUpdateState.latest.collectAsState()
+    val updateContext = LocalContext.current.applicationContext
+    val updatePrefs = remember { UpdatePreferences(updateContext) }
+    var updateSnoozeTick by remember { mutableStateOf(0) }
+    var updateDialogInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+    val openUpdateRequested by AppUpdateState.openDialog.collectAsState()
+    LaunchedEffect(openUpdateRequested, latestUpdate) {
+        if (!openUpdateRequested) return@LaunchedEffect
+        val info = latestUpdate ?: runCatching { fetchLatestUpdate() }.getOrNull()?.also { AppUpdateState.latest.value = it }
+        if (info != null) {
+            if (info.isNewer) updateDialogInfo = info
+            AppUpdateState.openDialog.value = false
+        }
+    }
+    val showUpdateBanner = remember(latestUpdate, updateSnoozeTick) {
+        latestUpdate?.let { it.isNewer && !updatePrefs.isSnoozed(it.versionCode) } == true
+    }
+    fun snoozeUpdate(info: UpdateInfo) {
+        updatePrefs.snooze(info.versionCode)
+        updateSnoozeTick++
+    }
     var showWidgetLog by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -342,6 +374,11 @@ fun MonthScreen(
                         )
                         HorizontalDivider()
                         DropdownMenuItem(
+                            text = { Text("アップデートを確認") },
+                            leadingIcon = { Icon(Icons.Outlined.SystemUpdate, contentDescription = null) },
+                            onClick = { showMenu = false; showVersionInfo = true }
+                        )
+                        DropdownMenuItem(
                             text = { Text("バージョン情報") },
                             onClick = { showMenu = false; showVersionInfo = true }
                         )
@@ -362,6 +399,15 @@ fun MonthScreen(
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            val bannerInfo = latestUpdate
+            if (showUpdateBanner && bannerInfo != null) {
+                UpdateBanner(
+                    info = bannerInfo,
+                    onShow = { updateDialogInfo = bannerInfo },
+                    onLater = { snoozeUpdate(bannerInfo) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
             TagFilterRow(
                 selected = activeTagFilter,
                 onChange = { tagFilter = it.toList() },
@@ -452,6 +498,17 @@ fun MonthScreen(
         )
     }
 
+    updateDialogInfo?.let { info ->
+        UpdateDialog(
+            info = info,
+            onLater = {
+                snoozeUpdate(info)
+                updateDialogInfo = null
+            },
+            onDismiss = { updateDialogInfo = null }
+        )
+    }
+
     if (showVersionInfo) {
         val buildTimeText = remember {
             DateTimeFormatter.ofPattern("yyyy年M月d日 H:mm", Locale.JAPAN)
@@ -463,8 +520,13 @@ fun MonthScreen(
             title = { Text("バージョン情報") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("バージョン: ${BuildConfig.VERSION_NAME}")
                     Text("コミット: ${BuildConfig.GIT_SHA}")
                     Text("ビルド日時: $buildTimeText")
+                    ManualUpdateCheck(onShowUpdate = { info ->
+                        showVersionInfo = false
+                        updateDialogInfo = info
+                    })
                 }
             },
             confirmButton = {

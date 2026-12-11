@@ -8,6 +8,8 @@ import com.example.schedulelink.data.AuthRepository
 import com.example.schedulelink.data.FamilyRepository
 import com.example.schedulelink.data.WidgetPreferences
 import com.example.schedulelink.reminder.createReminderChannel
+import com.example.schedulelink.update.createUpdateChannel
+import com.example.schedulelink.update.scheduleUpdateChecks
 import com.example.schedulelink.ui.settings.PhotoFeaturePreferences
 import com.example.schedulelink.ui.theme.ThemePreferences
 import com.example.schedulelink.ui.widget.WidgetUpdateWorker
@@ -31,6 +33,9 @@ class ScheduleLinkApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         createReminderChannel(this)
+        // アプリの更新: お知らせの通知の種類を作り、1日1回、新しい版が出ていないか調べる。
+        createUpdateChannel(this)
+        scheduleUpdateChecks(this)
         // ウィジェットは手動更新ボタンに加えて、30分おきの定期更新でも内容を最新化する。
         val request = PeriodicWorkRequestBuilder<WidgetUpdateWorker>(30, TimeUnit.MINUTES).build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(

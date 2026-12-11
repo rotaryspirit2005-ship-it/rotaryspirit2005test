@@ -14,6 +14,7 @@ object DeepLinks {
     const val TODOS = "todos"
     const val WHOLE_MAP = "wholeMap"
     const val DETAIL = "detail"
+    const val UPDATE = "update"
 
     val pending = MutableStateFlow<String?>(null)
 
@@ -37,6 +38,12 @@ object DeepLinks {
     fun scheduleDetailIntent(context: Context, scheduleId: String): Intent =
         Intent(context, MainActivity::class.java)
             .setData(Uri.parse("schedulelink://$DETAIL/$scheduleId"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+    /** 「新しいバージョンがあります」の通知から、月画面の更新のお知らせを開く。 */
+    fun updateIntent(context: Context): Intent =
+        Intent(context, MainActivity::class.java)
+            .setData(Uri.parse("schedulelink://$UPDATE"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
     /** 開く画面。予定の詳細は「detail/予定のID」、それ以外は画面の名前だけ。 */
