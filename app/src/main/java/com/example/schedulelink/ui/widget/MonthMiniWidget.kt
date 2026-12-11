@@ -449,6 +449,16 @@ private fun MonthMiniWidgetContent(data: MonthWidgetData, selectedDate: LocalDat
                     )
                 }
             }
+            if (data.isSignedIn) {
+                // 選んでいる日の予定をすぐ足せるように
+                Text(
+                    text = "＋",
+                    style = TextStyle(color = WidgetAccent, fontWeight = FontWeight.Bold, fontSize = 18.sp),
+                    modifier = GlanceModifier
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clickable(actionStartActivity(DeepLinks.addScheduleIntent(context, selectedDate)))
+                )
+            }
             Text(
                 text = "更新",
                 style = TextStyle(color = WidgetAccent, fontWeight = FontWeight.Medium),
@@ -548,7 +558,11 @@ private fun MonthMiniWidgetContent(data: MonthWidgetData, selectedDate: LocalDat
                             }
                         } else {
                             items(data.selectedDaySchedules, itemId = { it.schedule.id.hashCode().toLong() }) { item ->
-                                ScheduleFlowRowSimple(item = item, onClick = openAppAction)
+                                // 押した予定の詳細を開く
+                                ScheduleFlowRowSimple(
+                                    item = item,
+                                    onClick = actionStartActivity(DeepLinks.scheduleDetailIntent(context, item.schedule.id))
+                                )
                             }
                         }
                         todoSection(

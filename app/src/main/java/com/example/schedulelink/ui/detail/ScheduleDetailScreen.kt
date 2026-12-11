@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -220,6 +221,25 @@ fun ScheduleDetailScreen(
                     }
                     reminderWarning(reminder, current.date, current.startTime)?.let { warning ->
                         Text(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                    // 工務店や祖父母など、アプリを使っていない人にLINEやメールで送る
+                    TextButton(onClick = {
+                        val text = buildString {
+                            append(current.title).append("\n")
+                            append(current.date.format(dateFormatter)).append(" ")
+                            append(current.startTime.format(commonTimeFormatter)).append("〜").append(current.endTime.format(commonTimeFormatter))
+                            if (current.location.isNotBlank()) append("\n場所: ").append(current.location)
+                            if (current.memo.isNotBlank()) append("\n").append(current.memo)
+                        }
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                            .setType("text/plain")
+                            .putExtra(android.content.Intent.EXTRA_SUBJECT, current.title)
+                            .putExtra(android.content.Intent.EXTRA_TEXT, text)
+                        context.startActivity(android.content.Intent.createChooser(send, "予定を送る"))
+                    }) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("文章で送る(LINE・メールなど)")
                     }
                     if (showReminderPicker) {
                         ReminderChooser(

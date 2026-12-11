@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.schedulelink.ui.navigation.DeepLinks
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
@@ -145,6 +146,16 @@ private fun AgendaWidgetContent(schedules: List<ScheduleEntity>, isSignedIn: Boo
                 style = TextStyle(color = WidgetOnBackground, fontWeight = FontWeight.Bold, fontSize = 15.sp),
                 modifier = GlanceModifier.defaultWeight().clickable(openAppAction)
             )
+            if (isSignedIn) {
+                // 今日の予定をすぐ足せるように
+                Text(
+                    text = "＋",
+                    style = TextStyle(color = WidgetAccent, fontWeight = FontWeight.Bold, fontSize = 18.sp),
+                    modifier = GlanceModifier
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .clickable(actionStartActivity(DeepLinks.addScheduleIntent(context, today)))
+                )
+            }
             Text(
                 text = "更新",
                 style = TextStyle(color = WidgetAccent, fontWeight = FontWeight.Medium),
@@ -188,7 +199,8 @@ private fun AgendaWidgetContent(schedules: List<ScheduleEntity>, isSignedIn: Boo
                                 modifier = GlanceModifier
                                     .fillMaxWidth()
                                     .padding(vertical = 3.dp)
-                                    .clickable(openAppAction),
+                                    // 押した予定の詳細を開く
+                                    .clickable(actionStartActivity(DeepLinks.scheduleDetailIntent(context, entry.schedule.id))),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(

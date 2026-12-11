@@ -15,6 +15,7 @@ object DeepLinks {
     const val WHOLE_MAP = "wholeMap"
     const val DETAIL = "detail"
     const val UPDATE = "update"
+    const val ADD = "add"
 
     val pending = MutableStateFlow<String?>(null)
 
@@ -40,6 +41,12 @@ object DeepLinks {
             .setData(Uri.parse("schedulelink://$DETAIL/$scheduleId"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
+    /** ウィジェットの「＋」から、[date]の予定の追加画面を開く。 */
+    fun addScheduleIntent(context: Context, date: java.time.LocalDate): Intent =
+        Intent(context, MainActivity::class.java)
+            .setData(Uri.parse("schedulelink://$ADD/$date"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
     /** 「新しいバージョンがあります」の通知から、月画面の更新のお知らせを開く。 */
     fun updateIntent(context: Context): Intent =
         Intent(context, MainActivity::class.java)
@@ -51,6 +58,10 @@ object DeepLinks {
         val data = intent?.data?.takeIf { it.scheme == "schedulelink" } ?: return null
         val host = data.host ?: return null
         val id = data.pathSegments.firstOrNull()
-        return if (host == DETAIL && id != null) "$DETAIL/$id" else host
+        return when {
+            host == DETAIL && id != null -> "$DETAIL/$id"
+            host == ADD && id != null -> "$ADD/$id"
+            else -> host
+        }
     }
 }

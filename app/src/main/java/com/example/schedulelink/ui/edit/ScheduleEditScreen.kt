@@ -2,6 +2,8 @@ package com.example.schedulelink.ui.edit
 
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import com.example.schedulelink.ui.common.DestructiveTextButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -153,6 +155,17 @@ fun ScheduleEditScreen(
         }
     }
 
+    // 入力を変えたかどうか(戻るときに、捨ててよいか確かめるため)。読み込みが済んだ時点の内容と比べる。
+    val formState = listOf(title, memo, location, date, startTime, endTime, linkedIds, milestoneId, tagIds, pendingPhotoUris, removedPhotoUrls, reminder)
+    var baseline by remember { mutableStateOf<List<Any?>?>(null) }
+    LaunchedEffect(loaded) { if (loaded && baseline == null) baseline = formState }
+    val isDirty = baseline != null && formState != baseline
+    var showDiscardConfirm by remember { mutableStateOf(false) }
+    fun tryBack() {
+        if (isDirty && !saving) showDiscardConfirm = true else onBack()
+    }
+    BackHandler(enabled = isDirty && !saving) { showDiscardConfirm = true }
+
     val allSchedules by viewModel.allSchedules.collectAsState()
     val candidateLinks = allSchedules.filter { it.id != scheduleId }
     val allMilestones by viewModel.allMilestones.collectAsState()
@@ -234,7 +247,7 @@ fun ScheduleEditScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { tryBack() }) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "戻る")
                     }
                 }
@@ -260,24 +273,6 @@ fun ScheduleEditScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
-                OutlinedTextField(
-                    value = location,
-                    onValueChange = { location = it },
-                    label = { Text("場所(どこで)") },
-                    leadingIcon = { Icon(Icons.Outlined.Place, contentDescription = null) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = memo,
-                    onValueChange = { memo = it },
-                    label = { Text("メモ") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 3
-                )
-
-                TagPickerSection(selectedIds = tagIds, onChange = { tagIds = it })
-
                 PickerField(
                     label = "日付",
                     value = date.format(dateFormatter),
@@ -320,6 +315,24 @@ fun ScheduleEditScreen(
                 }
 
                 ReminderField(reminder = reminder, date = date, startTime = startTime, onChange = { reminder = it })
+
+                OutlinedTextField(
+                    value = location,
+                    onValueChange = { location = it },
+                    label = { Text("場所(どこで)") },
+                    leadingIcon = { Icon(Icons.Outlined.Place, contentDescription = null) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = memo,
+                    onValueChange = { memo = it },
+                    label = { Text("メモ") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3
+                )
+
+                TagPickerSection(selectedIds = tagIds, onChange = { tagIds = it })
 
                 PickerField(
                     label = "所属する中日程",
@@ -403,6 +416,21 @@ fun ScheduleEditScreen(
         }
     }
 
+    if (showDiscardConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirm = false },
+            title = { Text("保存せずに戻りますか？") },
+            text = { Text("入力した内容は保存されません。") },
+            confirmButton = {
+                DestructiveTextButton("保存せずに戻る") {
+                    showDiscardConfirm = false
+                    onBack()
+                }
+            },
+            dismissButton = { TextButton(onClick = { showDiscardConfirm = false }) { Text("編集を続ける") } }
+        )
+    }
+
     if (showStartTimePicker) {
         val state = rememberTimePickerState(
             initialHour = startTime.hour,
@@ -414,7 +442,14 @@ fun ScheduleEditScreen(
             state = state,
             onDismiss = { showStartTimePicker = false },
             onConfirm = {
-                startTime = LocalTime.of(state.hour, state.minute)
+                // 開始を動かしたら、予定の長さを保ったまま終了も一緒に動かす(日をまたぐときは23:59まで)。
+                val newStart = LocalTime.of(state.hour, state.minute)
+                val length = java.time.Duration.between(startTime, endTime)
+                if (!length.isNegative && !length.isZero) {
+                    val newEnd = newStart.plus(length)
+                    endTime = if (newEnd.isBefore(newStart)) LocalTime.of(23, 59) else newEnd
+                }
+                startTime = newStart
                 showStartTimePicker = false
             }
         )

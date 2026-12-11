@@ -38,7 +38,8 @@ fun ScheduleListScreen(
     initialDate: LocalDate,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
-    onAddClick: () -> Unit,
+    /** 見ている日の予定を追加する(追加画面の日付はその日になる)。 */
+    onAddClick: (LocalDate) -> Unit,
     onItemClick: (String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -80,13 +81,13 @@ fun ScheduleListScreen(
             )
         },
         floatingActionButton = {
-            AppFab(onClick = onAddClick, icon = Icons.Default.Add, contentDescription = "予定を追加")
+            AppFab(onClick = { onAddClick(selectedDate) }, icon = Icons.Default.Add, contentDescription = "予定を追加")
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             FlowLegend()
             if (schedules.isEmpty()) {
-                ScheduleEmptyState(modifier = Modifier.fillMaxSize(), onAddClick = onAddClick)
+                ScheduleEmptyState(modifier = Modifier.fillMaxSize(), onAddClick = { onAddClick(selectedDate) })
             } else {
                 ScheduleFlowList(
                     items = schedules,

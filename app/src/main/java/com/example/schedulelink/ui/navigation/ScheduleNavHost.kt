@@ -154,6 +154,11 @@ fun ScheduleNavHost(
         } else if (pendingDestination == DeepLinks.WHOLE_MAP) {
             DeepLinks.pending.value = null
             navController.navigate(ROUTE_WHOLE_TREE_TIMELINE) { launchSingleTop = true }
+        } else if (pendingDestination?.startsWith("${DeepLinks.ADD}/") == true) {
+            // ウィジェットの「＋」から: その日の予定を追加する画面を開く
+            val date = pendingDestination!!.substringAfter("/")
+            DeepLinks.pending.value = null
+            navController.navigate("edit?date=$date")
         } else if (pendingDestination == DeepLinks.UPDATE) {
             // 「新しいバージョンがあります」の通知から: 月画面に戻って更新のお知らせを開く
             DeepLinks.pending.value = null
@@ -256,7 +261,7 @@ fun ScheduleNavHost(
                     initialDate = dateArg ?: LocalDate.now(),
                     sharedTransitionScope = this@SharedTransitionLayout,
                     animatedVisibilityScope = this@composable,
-                    onAddClick = { navController.navigate("edit") },
+                    onAddClick = { date -> navController.navigate("edit?date=$date") },
                     onItemClick = { id -> navController.navigate("detail/$id") },
                     onBack = { navController.popBackStack() }
                 )
