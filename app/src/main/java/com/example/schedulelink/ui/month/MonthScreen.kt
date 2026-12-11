@@ -230,13 +230,12 @@ fun MonthScreen(
     var updateSnoozeTick by remember { mutableStateOf(0) }
     var updateDialogInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     val openUpdateRequested by AppUpdateState.openDialog.collectAsState()
-    LaunchedEffect(openUpdateRequested, latestUpdate) {
+    LaunchedEffect(openUpdateRequested) {
         if (!openUpdateRequested) return@LaunchedEffect
-        val info = latestUpdate ?: runCatching { fetchLatestUpdate() }.getOrNull()?.also { AppUpdateState.latest.value = it }
-        if (info != null) {
-            if (info.isNewer) updateDialogInfo = info
-            AppUpdateState.openDialog.value = false
-        }
+        // 通知から開いたときは、手元の情報が古いこともあるので取り直す(取れなければ手元の情報で)。
+        AppUpdateState.openDialog.value = false
+        val info = runCatching { fetchLatestUpdate() }.getOrNull()?.also { AppUpdateState.latest.value = it } ?: latestUpdate
+        if (info != null && info.isNewer) updateDialogInfo = info
     }
     val showUpdateBanner = remember(latestUpdate, updateSnoozeTick) {
         latestUpdate?.let { it.isNewer && !updatePrefs.isSnoozed(it.versionCode) } == true
@@ -374,12 +373,8 @@ fun MonthScreen(
                         )
                         HorizontalDivider()
                         DropdownMenuItem(
-                            text = { Text("アップデートを確認") },
+                            text = { Text("アップデートを確認・バージョン情報") },
                             leadingIcon = { Icon(Icons.Outlined.SystemUpdate, contentDescription = null) },
-                            onClick = { showMenu = false; showVersionInfo = true }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("バージョン情報") },
                             onClick = { showMenu = false; showVersionInfo = true }
                         )
                         DropdownMenuItem(

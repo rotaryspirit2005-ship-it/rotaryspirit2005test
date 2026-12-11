@@ -23,6 +23,8 @@ import com.example.schedulelink.reminder.canPostNotifications
 import com.example.schedulelink.ui.navigation.DeepLinks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -136,7 +138,8 @@ private fun updateFile(context: Context): File = File(File(context.cacheDir, "up
 /** APKを取ってくる。[onProgress]は0〜1(全体の大きさが分からないときは-1)。 */
 suspend fun downloadUpdate(context: Context, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
     val target = updateFile(context)
-    val partial = File(target.parentFile, target.name + ".part")
+    // 途中のファイルは毎回別の名前にする(中止の直後にやり直しても、前の分と混ざらない)。
+    val partial = File(target.parentFile, "${System.nanoTime()}.part")
     val connection = openConnection("$APK_URL?t=${System.currentTimeMillis()}")
     try {
         if (connection.responseCode !in 200..299) error("HTTP ${connection.responseCode}")
@@ -147,6 +150,8 @@ suspend fun downloadUpdate(context: Context, onProgress: (Float) -> Unit): File 
             partial.outputStream().use { output ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
+                    // 「中止」を押したら、ここで止める。
+                    coroutineContext.ensureActive()
                     val read = input.read(buffer)
                     if (read < 0) break
                     output.write(buffer, 0, read)
@@ -164,6 +169,15 @@ suspend fun downloadUpdate(context: Context, onProgress: (Float) -> Unit): File 
             }
         }
         if (total > 0 && done != total) error("途中で切れました")
+        // 配布の入れ替えの途中で、まだ古いAPKが返ってきたときは入れ直さない(少し待てば新しくなる)。
+        val archive = context.packageManager.getPackageArchiveInfo(partial.path, 0)
+            ?: error("APKを読み取れませんでした")
+        @Suppress("DEPRECATION")
+        val downloadedCode = if (android.os.Build.VERSION.SDK_INT >= 28) archive.longVersionCode else archive.versionCode.toLong()
+        if (downloadedCode <= BuildConfig.VERSION_CODE) {
+            partial.delete()
+            throw NotReadyException()
+        }
         if (!partial.renameTo(target)) {
             partial.copyTo(target, overwrite = true)
             partial.delete()
@@ -171,8 +185,12 @@ suspend fun downloadUpdate(context: Context, onProgress: (Float) -> Unit): File 
         target
     } finally {
         connection.disconnect()
+        if (partial.exists()) partial.delete()
     }
 }
+
+/** 配布の入れ替えが終わっていない(新しいAPKがまだ置かれていない)。 */
+class NotReadyException : Exception()
 
 /** 取ってきたAPKで、Androidのインストール画面を開く。データ(予定など)はそのまま残る。 */
 fun launchInstaller(context: Context, apk: File) {
@@ -205,6 +223,8 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
         val info = runCatching { fetchLatestUpdate() }.getOrElse { return Result.success() }
         val prefs = UpdatePreferences(applicationContext)
         prefs.lastCheckedAt = System.currentTimeMillis()
+        // アプリを開いたままでも、通知を押したときに最新の情報で案内できるようにする。
+        AppUpdateState.latest.value = info
         if (!info.isNewer || prefs.notifiedVersion >= info.versionCode) return Result.success()
         if (!canPostNotifications(applicationContext)) return Result.success()
         val pending = PendingIntent.getActivity(

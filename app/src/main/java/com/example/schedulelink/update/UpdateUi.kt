@@ -114,6 +114,7 @@ private sealed interface UpdateStep {
     data object PermissionStillOff : UpdateStep
     data class Downloading(val progress: Float) : UpdateStep
     data object Failed : UpdateStep
+    data object NotReady : UpdateStep
 }
 
 /**
@@ -137,6 +138,8 @@ fun UpdateDialog(info: UpdateInfo, onLater: () -> Unit, onDismiss: () -> Unit) {
                 onDismiss()
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: NotReadyException) {
+                step = UpdateStep.NotReady
             } catch (e: Exception) {
                 step = UpdateStep.Failed
             }
@@ -252,12 +255,16 @@ fun UpdateDialog(info: UpdateInfo, onLater: () -> Unit, onDismiss: () -> Unit) {
                 }) { Text("中止") }
             }
         )
-        UpdateStep.Failed -> AlertDialog(
+        UpdateStep.Failed, UpdateStep.NotReady -> AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text("アップデートのお知らせ") },
             text = {
                 Text(
-                    "ダウンロードできませんでした。通信状況を確認してもう一度お試しください。",
+                    if (current == UpdateStep.NotReady) {
+                        "新しいバージョンの準備がまだ終わっていませんでした。数分たってからもう一度お試しください。"
+                    } else {
+                        "ダウンロードできませんでした。通信状況を確認してもう一度お試しください。"
+                    },
                     color = MaterialTheme.colorScheme.error
                 )
             },
