@@ -84,6 +84,14 @@ import com.example.schedulelink.data.ChecklistItem
 import com.example.schedulelink.data.ChecklistRepository
 import com.example.schedulelink.data.ChecklistSection
 import com.example.schedulelink.data.newChecklistId
+import com.example.schedulelink.data.PhotoStorageRepository
+import com.example.schedulelink.data.TodoEntity
+import com.example.schedulelink.data.TodoRepository
+import com.example.schedulelink.ui.common.PhotoAttachmentSection
+import com.example.schedulelink.ui.common.PhotoGallery
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
 import com.example.schedulelink.data.ScheduleEntity
 import com.example.schedulelink.data.ScheduleRepository
 import com.example.schedulelink.ui.todo.SchedulePickerDialog
@@ -121,10 +129,21 @@ private data class ItemEdit(val sectionId: String, val item: ChecklistItem?)
 fun ChecklistScreen(
     repository: ChecklistRepository,
     scheduleRepository: ScheduleRepository,
+    todoRepository: TodoRepository,
+    photoStorageRepository: PhotoStorageRepository,
+    isPhotoFeatureEnabled: Boolean,
     checklistId: String,
     onScheduleClick: (String) -> Unit,
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
+    fun share(subject: String, text: String) {
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, subject)
+            .putExtra(Intent.EXTRA_TEXT, text)
+        context.startActivity(Intent.createChooser(send, subject))
+    }
     // 読み込み前(false to null)と、削除済み(true to null)を分ける。
     val state by remember(checklistId) {
         repository.checklist(checklistId).map<ChecklistEntity?, Pair<Boolean, ChecklistEntity?>> { true to it }
@@ -180,6 +199,14 @@ fun ChecklistScreen(
                             DropdownMenuItem(
                                 text = { Text(if (linkedSchedule == null) "予定とつなげる" else "つなげる予定を変える") },
                                 onClick = { showMenu = false; showSchedulePicker = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("指摘事項を文章で送る(LINE・メールなど)") },
+                                onClick = { showMenu = false; share("${checklist.title} 指摘事項", findingsShareText(checklist)) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("チェックリスト全体を文章で送る") },
+                                onClick = { showMenu = false; share(checklist.title, checklistExportText(checklist)) }
                             )
                             DropdownMenuItem(
                                 text = { Text("題名・見出しを編集") },
@@ -407,11 +434,38 @@ fun ChecklistScreen(
         findingEdit?.let { finding ->
             FindingEditSheet(
                 initial = finding,
+                isPhotoFeatureEnabled = isPhotoFeatureEnabled,
                 onDismiss = { findingEdit = null },
-                onSave = { updated ->
+                onSave = { updated, newPhotos, removedPhotos ->
                     findingEdit = null
                     launchSafely {
-                        repository.saveFinding(current.id, if (updated.id.isBlank()) updated.copy(id = newChecklistId()) else updated)
+                        val withId = if (updated.id.isBlank()) updated.copy(id = newChecklistId()) else updated
+                        // 先に文字だけ保存し(写真の送信に時間がかかっても内容が残るように)、写真はあとから足す。
+                        repository.saveFinding(current.id, withId)
+                        if (newPhotos.isNotEmpty() || removedPhotos.isNotEmpty()) {
+                            if (newPhotos.isNotEmpty()) scope.launch { snackbar.showSnackbar("写真を送っています…") }
+                            val uploaded = newPhotos.map { uri -> photoStorageRepository.upload("checklists", current.id, uri) }
+                            repository.saveFinding(current.id, withId.copy(photoUrls = withId.photoUrls + uploaded))
+                            removedPhotos.forEach { photoStorageRepository.delete(it) }
+                        }
+                    }
+                },
+                onMakeTodo = if (finding.id.isBlank()) null else {
+                    { target ->
+                        findingEdit = null
+                        launchSafely {
+                            todoRepository.saveTodo(
+                                TodoEntity(
+                                    title = "指摘No.${target.no} " + listOf(target.place, target.content).filter { it.isNotBlank() }.joinToString("："),
+                                    memo = listOfNotNull(
+                                        target.action.takeIf { it.isNotBlank() }?.let { "対応・期限: $it" },
+                                        "(${current.title}の指摘事項から作成)"
+                                    ).joinToString("\n"),
+                                    scheduleId = current.scheduleId
+                                )
+                            )
+                            scope.launch { snackbar.showSnackbar("やることに追加しました") }
+                        }
                     }
                 },
                 onDelete = if (finding.id.isBlank()) null else {
@@ -774,6 +828,9 @@ private fun FindingCard(finding: ChecklistFinding, onClick: () -> Unit, onRechec
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                if (finding.photoUrls.isNotEmpty()) {
+                    PhotoGallery(urls = finding.photoUrls, modifier = Modifier.padding(top = 4.dp))
+                }
             }
             Row(
                 modifier = Modifier
@@ -895,10 +952,15 @@ private fun ItemEditSheet(
 @Composable
 private fun FindingEditSheet(
     initial: ChecklistFinding,
+    isPhotoFeatureEnabled: Boolean,
     onDismiss: () -> Unit,
-    onSave: (ChecklistFinding) -> Unit,
+    onSave: (finding: ChecklistFinding, newPhotos: List<Uri>, removedPhotos: List<String>) -> Unit,
+    onMakeTodo: ((ChecklistFinding) -> Unit)?,
     onDelete: (() -> Unit)?
 ) {
+    var existingPhotos by remember { mutableStateOf(initial.photoUrls) }
+    var removedPhotos by remember { mutableStateOf(listOf<String>()) }
+    var pendingPhotos by remember { mutableStateOf(listOf<Uri>()) }
     var place by remember { mutableStateOf(initial.place) }
     var content by remember { mutableStateOf(initial.content) }
     var action by remember { mutableStateOf(initial.action) }
@@ -908,7 +970,11 @@ private fun FindingEditSheet(
         canSave = place.isNotBlank() || content.isNotBlank(),
         onDismiss = onDismiss,
         onSave = {
-            onSave(initial.copy(place = place.trim(), content = content.trim(), action = action.trim(), rechecked = rechecked))
+            onSave(
+                initial.copy(place = place.trim(), content = content.trim(), action = action.trim(), rechecked = rechecked, photoUrls = existingPhotos),
+                pendingPhotos,
+                removedPhotos
+            )
         },
         onDelete = onDelete
     ) {
@@ -924,6 +990,29 @@ private fun FindingEditSheet(
         ) {
             Checkbox(checked = rechecked, onCheckedChange = null)
             Text("是正後の再確認が済んだ", modifier = Modifier.padding(start = 12.dp))
+        }
+        if (isPhotoFeatureEnabled) {
+            PhotoAttachmentSection(
+                existingUrls = existingPhotos,
+                pendingUris = pendingPhotos,
+                onAdd = { pendingPhotos = pendingPhotos + it },
+                onRemoveExisting = { url -> existingPhotos = existingPhotos - url; removedPhotos = removedPhotos + url },
+                onRemovePending = { uri -> pendingPhotos = pendingPhotos - uri }
+            )
+        } else {
+            Text(
+                "写真を付けるには、月画面の︙メニューで「写真添付機能をオンにする」を選んでください。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (onMakeTodo != null) {
+            OutlinedButton(
+                onClick = {
+                    onMakeTodo(initial.copy(place = place.trim(), content = content.trim(), action = action.trim()))
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("やることに追加して、直るまで追いかける") }
         }
     }
 }

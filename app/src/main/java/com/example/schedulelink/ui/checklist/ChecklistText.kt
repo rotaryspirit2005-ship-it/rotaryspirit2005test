@@ -138,6 +138,54 @@ fun parseChecklistText(raw: String): ParsedChecklist {
 
 private fun Char.isAsciiWord(): Boolean = this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9'
 
+/**
+ * 指摘事項を、LINEやメールでそのまま送れる文章にする(工務店などアプリを使わない人向け)。
+ */
+fun findingsShareText(checklist: ChecklistEntity, today: java.time.LocalDate = java.time.LocalDate.now()): String = buildString {
+    append(checklist.title).append(" 指摘事項(")
+    append(today.format(java.time.format.DateTimeFormatter.ofPattern("M/d", java.util.Locale.JAPAN))).append("時点)\n")
+    if (checklist.header.property.isNotBlank()) append("物件: ").append(checklist.header.property).append("\n")
+    if (checklist.header.dateTime.isNotBlank()) append("検査日時: ").append(checklist.header.dateTime).append("\n")
+    if (checklist.findings.isEmpty()) {
+        append("\n指摘事項はありません。\n")
+        return@buildString
+    }
+    checklist.findings.forEach { f ->
+        append("\nNo.").append(f.no)
+        if (f.place.isNotBlank()) append(" 【").append(f.place).append("】")
+        append("\n")
+        if (f.content.isNotBlank()) append(f.content).append("\n")
+        if (f.action.isNotBlank()) append("対応・期限: ").append(f.action).append("\n")
+        append("再確認: ").append(if (f.rechecked) "済" else "未").append("\n")
+        if (f.photoUrls.isNotEmpty()) append("(写真").append(f.photoUrls.size).append("枚あり)\n")
+    }
+}
+
+/**
+ * チェックリスト全体を、取り込みと同じ書き方の文章にする(確認済みは「- [x]」)。
+ * 別の端末や家族への受け渡し、控えとして使う。メモは区分の説明「>」として書き出す。
+ */
+fun checklistExportText(checklist: ChecklistEntity): String = buildString {
+    append("# ").append(checklist.title).append("\n")
+    val h = checklist.header
+    append("物件: ").append(h.property).append("\n")
+    append("検査日時: ").append(h.dateTime).append("\n")
+    append("天候: ").append(h.weather).append("\n")
+    append("施主: ").append(h.owner).append("\n")
+    append("施工者: ").append(h.builder).append("\n")
+    checklist.sections.forEach { section ->
+        append("\n## ").append(section.title).append("\n")
+        if (section.note.isNotBlank()) section.note.lines().forEach { append("> ").append(it).append("\n") }
+        section.items.forEach { item ->
+            append(if (checklist.checks[item.id] == true) "- [x] " else "- [ ] ").append(item.text).append("\n")
+        }
+        checklist.memos[section.id]?.takeIf { it.isNotBlank() }?.lines()?.forEach { append("> メモ: ").append(it).append("\n") }
+    }
+    append("\n## 指摘事項まとめ\n")
+    if (checklist.findingsNote.isNotBlank()) checklist.findingsNote.lines().forEach { append("> ").append(it).append("\n") }
+    if (checklist.footnote.isNotBlank()) append("注記: ").append(checklist.footnote).append("\n")
+}
+
 /** 「**…**」で囲んだ所を太字にする。対になっていない「**」はそのまま表示する。 */
 fun checklistMarkup(text: String, boldWeight: FontWeight = FontWeight.Bold): AnnotatedString = buildAnnotatedString {
     var rest = text

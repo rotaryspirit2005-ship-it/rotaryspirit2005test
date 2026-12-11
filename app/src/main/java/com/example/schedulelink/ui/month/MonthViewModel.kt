@@ -6,6 +6,8 @@ import com.example.schedulelink.data.ScheduleEntity
 import com.example.schedulelink.data.ScheduleRepository
 import com.example.schedulelink.data.ScheduleWithLinks
 import com.example.schedulelink.data.TodoRepository
+import com.example.schedulelink.data.ChecklistEntity
+import com.example.schedulelink.data.ChecklistRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,8 +29,14 @@ data class DaySchedules(
 
 class MonthViewModel(
     private val repository: ScheduleRepository,
-    todoRepository: TodoRepository
+    todoRepository: TodoRepository,
+    checklistRepository: ChecklistRepository
 ) : ViewModel() {
+
+    /** 予定につながったチェックリスト(予定ID → チェックリスト)。その日の見出しに近道を出すため。 */
+    val checklistsBySchedule: StateFlow<Map<String, List<ChecklistEntity>>> = checklistRepository.allChecklists()
+        .map { list -> list.filter { it.scheduleId != null }.groupBy { it.scheduleId!! } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** 未完了のやることの件数(月画面から「やること」一覧へ入る入口に出す)。 */
     val openTodoCount: StateFlow<Int> = todoRepository.allTodos()

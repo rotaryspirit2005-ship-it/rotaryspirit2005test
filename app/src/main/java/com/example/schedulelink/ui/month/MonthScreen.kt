@@ -64,6 +64,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -150,6 +153,7 @@ fun MonthScreen(
     onGoalMapClick: () -> Unit,
     onTodoListClick: () -> Unit,
     onChecklistClick: () -> Unit,
+    onOpenChecklist: (String) -> Unit,
     onPlanTableClick: () -> Unit,
     onSearchClick: () -> Unit,
     onFamilySettingsClick: () -> Unit,
@@ -162,6 +166,7 @@ fun MonthScreen(
     onTogglePhotoFeature: (Boolean) -> Unit
 ) {
     val schedulesByDate by viewModel.schedulesByDate.collectAsState()
+    val checklistsBySchedule by viewModel.checklistsBySchedule.collectAsState()
     // タグでの絞り込み(「パパの予定だけ」など)。削除済みのタグが残っていても無視する。
     val tagController = LocalTagController.current
     var tagFilter by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -446,6 +451,24 @@ fun MonthScreen(
                 }
                 Column(modifier = Modifier.fillMaxSize()) {
                     SelectedDayHeading(day, openTodoCount = openTodoCount, onTodoClick = onTodoListClick)
+                    // その日の予定につながったチェックリスト(施主検査など)への近道。
+                    val dayChecklists = day.items.flatMap { checklistsBySchedule[it.schedule.id].orEmpty() }.distinctBy { it.id }
+                    if (dayChecklists.isNotEmpty()) {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(dayChecklists, key = { it.id }) { checklist ->
+                                AssistChip(
+                                    onClick = { onOpenChecklist(checklist.id) },
+                                    label = { Text("${checklist.title} ${checklist.checkedCount}/${checklist.totalCount}", maxLines = 1) },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.FactCheck, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize))
+                                    }
+                                )
+                            }
+                        }
+                    }
                     if (day.items.any { it.linkedSchedules.isNotEmpty() }) {
                         FlowLegend()
                     }

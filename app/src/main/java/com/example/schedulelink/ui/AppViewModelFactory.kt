@@ -51,7 +51,7 @@ class AppViewModelFactory(
             modelClass.isAssignableFrom(MilestoneDetailViewModel::class.java) ->
                 MilestoneDetailViewModel(milestoneRepository, repository) as T
             modelClass.isAssignableFrom(MonthViewModel::class.java) ->
-                MonthViewModel(repository, todoRepository) as T
+                MonthViewModel(repository, todoRepository, checklistRepository) as T
             modelClass.isAssignableFrom(WeekViewModel::class.java) ->
                 WeekViewModel(repository) as T
             modelClass.isAssignableFrom(TodoListViewModel::class.java) ->

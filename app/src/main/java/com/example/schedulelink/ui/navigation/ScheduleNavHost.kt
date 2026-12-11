@@ -212,6 +212,7 @@ fun ScheduleNavHost(
                     onGoalMapClick = { navController.navigate(ROUTE_WHOLE_TREE) },
                     onTodoListClick = { navController.navigate(ROUTE_TODOS) },
                     onChecklistClick = { navController.navigate(ROUTE_CHECKLISTS) },
+                    onOpenChecklist = { id -> navController.navigate("checklist/$id") },
                     onPlanTableClick = { navController.navigate("planTable") },
                     onSearchClick = { navController.navigate(ROUTE_SEARCH) },
                     onFamilySettingsClick = { navController.navigate(ROUTE_FAMILY_SETTINGS) },
@@ -394,6 +395,9 @@ fun ScheduleNavHost(
             ChecklistScreen(
                 repository = checklistRepository,
                 scheduleRepository = repository,
+                todoRepository = todoRepository,
+                photoStorageRepository = photoStorageRepository,
+                isPhotoFeatureEnabled = isPhotoFeatureEnabled,
                 checklistId = entry.arguments?.getString("id").orEmpty(),
                 onScheduleClick = { scheduleId -> navController.navigate("detail/$scheduleId") },
                 onBack = { navController.popBackStack() }

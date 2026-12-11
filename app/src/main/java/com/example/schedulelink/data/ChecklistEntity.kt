@@ -29,7 +29,9 @@ data class ChecklistFinding(
     val place: String = "",
     val content: String = "",
     val action: String = "",
-    val rechecked: Boolean = false
+    val rechecked: Boolean = false,
+    /** 指摘の写真(Firebase Storageのダウンロード用URL)。写真添付機能がオンのときだけ付けられる。 */
+    val photoUrls: List<String> = emptyList()
 )
 
 /**

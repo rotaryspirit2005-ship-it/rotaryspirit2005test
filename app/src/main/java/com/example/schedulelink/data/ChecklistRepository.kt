@@ -35,7 +35,8 @@ private fun DocumentSnapshot.toChecklist(): ChecklistEntity {
             place = f.str("place"),
             content = f.str("content"),
             action = f.str("action"),
-            rechecked = f["rechecked"] as? Boolean ?: false
+            rechecked = f["rechecked"] as? Boolean ?: false,
+            photoUrls = (f["photoUrls"] as? List<*>).orEmpty().filterIsInstance<String>()
         )
     }.sortedBy { it.no }
     return ChecklistEntity(
@@ -80,7 +81,8 @@ private fun ChecklistFinding.toMap(): Map<String, Any> = mapOf(
     "place" to place,
     "content" to content,
     "action" to action,
-    "rechecked" to rechecked
+    "rechecked" to rechecked,
+    "photoUrls" to photoUrls
 )
 
 /** 新しい項目・指摘事項のID(短い英数字。フィールド名に使うため記号を含めない)。 */
