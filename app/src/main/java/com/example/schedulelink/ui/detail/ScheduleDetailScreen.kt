@@ -222,7 +222,7 @@ fun ScheduleDetailScreen(
                             modifier = Modifier.padding(start = 6.dp)
                         )
                     }
-                    reminderWarning(reminder, current.date, current.startTime)?.let { warning ->
+                    reminderWarning(reminder, current.date, current.startTime, current.allDay)?.let { warning ->
                         Text(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                     // 最後に変えた人と時刻(家族が変えたことに気づけるように)

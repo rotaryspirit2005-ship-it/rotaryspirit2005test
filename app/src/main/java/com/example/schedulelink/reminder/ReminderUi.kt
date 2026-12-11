@@ -55,11 +55,11 @@ fun reminderLabel(reminder: Reminder?, date: LocalDate, startTime: LocalTime): S
 }
 
 /** 通知の時刻についての注意(過ぎている・予定の開始より後)。問題なければnull。 */
-fun reminderWarning(reminder: Reminder?, date: LocalDate, startTime: LocalTime): String? {
-    val at = reminder?.triggerAt(date, startTime) ?: return null
+fun reminderWarning(reminder: Reminder?, date: LocalDate, startTime: LocalTime, allDay: Boolean = false): String? {
+    val at = reminder?.triggerAt(date, startTime, allDay) ?: return null
     return when {
         at.isBefore(LocalDateTime.now()) -> "通知の時刻が過ぎているため届きません"
-        at.isAfter(LocalDateTime.of(date, startTime)) -> "予定の開始より後に通知します"
+        !allDay && at.isAfter(LocalDateTime.of(date, startTime)) -> "予定の開始より後に通知します"
         else -> null
     }
 }
@@ -70,14 +70,14 @@ fun reminderWarning(reminder: Reminder?, date: LocalDate, startTime: LocalTime):
  * [date]・[startTime]は予定の日時(日時を指定するときの初期値と、表示に使う)。
  */
 @Composable
-fun ReminderField(reminder: Reminder?, date: LocalDate, startTime: LocalTime, onChange: (Reminder?) -> Unit) {
+fun ReminderField(reminder: Reminder?, date: LocalDate, startTime: LocalTime, onChange: (Reminder?) -> Unit, allDay: Boolean = false) {
     val context = LocalContext.current
     var showPicker by remember { mutableStateOf(false) }
     var allowed by remember { mutableStateOf(canPostNotifications(context)) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         allowed = canPostNotifications(context)
     }
-    val warning = reminderWarning(reminder, date, startTime)
+    val warning = reminderWarning(reminder, date, if (allDay) LocalTime.MIDNIGHT else startTime, allDay)
     Column {
         PickerField(
             label = "通知(この端末だけ)",

@@ -49,8 +49,12 @@ enum class ReminderOption(val label: String) {
  * 予定の日時が後から変わっても、通知は同じだけ前にずれて付いていく。
  */
 data class Reminder(val option: ReminderOption, val minutesBefore: Long = 0) {
-    fun triggerAt(date: java.time.LocalDate, startTime: LocalTime): LocalDateTime {
+    fun triggerAt(date: java.time.LocalDate, startTime: LocalTime, allDay: Boolean = false): LocalDateTime {
         val start = LocalDateTime.of(date, startTime)
+        // 終日の予定は0:00始まりで持つので、「30分前」「1時間前」は前日の深夜にならないよう当日の朝8:00にする
+        if (allDay && (option == ReminderOption.Min30 || option == ReminderOption.Hour1)) {
+            return LocalDateTime.of(date, LocalTime.of(8, 0))
+        }
         return when (option) {
             ReminderOption.Min30 -> start.minusMinutes(30)
             ReminderOption.Hour1 -> start.minusHours(1)
@@ -60,7 +64,7 @@ data class Reminder(val option: ReminderOption, val minutesBefore: Long = 0) {
         }
     }
 
-    fun triggerAt(schedule: ScheduleEntity): LocalDateTime = triggerAt(schedule.date, schedule.startTime)
+    fun triggerAt(schedule: ScheduleEntity): LocalDateTime = triggerAt(schedule.date, schedule.startTime, schedule.allDay)
 }
 
 /** 予定ごとの通知の選択(この端末だけに保存。Firestoreには書かない)。 */
@@ -237,9 +241,13 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val title = schedule?.title ?: inputData.getString(KEY_TITLE) ?: "予定"
         val body = schedule?.let { s ->
             buildString {
-                append(LocalDateTime.of(s.date, s.startTime).format(bodyDateFormatter))
-                append("〜")
-                append(s.endTime.format(DateTimeFormatter.ofPattern("H:mm")))
+                if (s.allDay) {
+                    append(s.date.format(DateTimeFormatter.ofPattern("M月d日(E)", Locale.JAPAN))).append(" 終日")
+                } else {
+                    append(LocalDateTime.of(s.date, s.startTime).format(bodyDateFormatter))
+                    append("〜")
+                    append(s.endTime.format(DateTimeFormatter.ofPattern("H:mm")))
+                }
                 if (s.location.isNotBlank()) append("・").append(s.location)
             }
         } ?: "まもなく予定があります"

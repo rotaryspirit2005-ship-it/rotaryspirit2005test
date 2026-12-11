@@ -207,7 +207,7 @@ fun ScheduleEditScreen(
     val selectedMilestoneTitle = allMilestones.firstOrNull { it.id == milestoneId }?.title ?: "なし"
 
     // 入力を直したら、固定バーに出ている検証エラーを消す(直したのに赤いまま残らないように)。
-    LaunchedEffect(title, date, startTime, endTime) { errorMessage = null }
+    LaunchedEffect(title, date, startTime, endTime, allDay) { errorMessage = null }
 
     // 保存の本体。ダイアログの各ボタンと、ダイアログを出さないときの両方から呼ぶ。
     fun save(shiftIds: Set<String>, shiftDays: Long) {
@@ -330,7 +330,14 @@ fun ScheduleEditScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .toggleable(value = allDay, role = Role.Switch, onValueChange = { allDay = it }),
+                        .toggleable(value = allDay, role = Role.Switch, onValueChange = { on ->
+                            allDay = on
+                            // 終日の予定を時刻ありに戻したときは、0:00〜23:59のままにせず9:00〜10:00にする
+                            if (!on && startTime == LocalTime.MIDNIGHT && endTime == LocalTime.of(23, 59)) {
+                                startTime = LocalTime.of(9, 0)
+                                endTime = LocalTime.of(10, 0)
+                            }
+                        }),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("終日(時刻を決めない)", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -363,7 +370,7 @@ fun ScheduleEditScreen(
                     )
                 }
 
-                ReminderField(reminder = reminder, date = date, startTime = startTime, onChange = { reminder = it })
+                ReminderField(reminder = reminder, date = date, startTime = startTime, onChange = { reminder = it }, allDay = allDay)
                 // くり返しは新しく作るときだけ(作った後は1件ずつの予定になる)
                 if (scheduleId == null) {
                     RepeatField(repeat = repeat, date = date, onChange = { repeat = it })
