@@ -156,6 +156,22 @@ class ChecklistRepository(
         collection.document(id).update(FieldPath.of("findings", finding.id), finding.toMap()).await()
     }
 
+    /**
+     * 指摘の写真だけを足し引きする(送っている間に家族が本文や再確認を直しても消さない)。
+     * その間に指摘が削除されていたら何もしない。
+     */
+    suspend fun updateFindingPhotos(id: String, findingId: String, add: List<String>, remove: List<String>) {
+        val ref = collection.document(id)
+        firestore.runTransaction { tx ->
+            val current = tx.get(ref).toChecklist().findings.firstOrNull { it.id == findingId }
+            if (current != null) {
+                val photos = (current.photoUrls - remove.toSet()) + add.filter { it !in current.photoUrls }
+                tx.update(ref, FieldPath.of("findings", findingId, "photoUrls"), photos)
+            }
+            null
+        }.await()
+    }
+
     suspend fun setFindingRechecked(id: String, findingId: String, rechecked: Boolean) {
         collection.document(id).update(FieldPath.of("findings", findingId, "rechecked"), rechecked).await()
     }

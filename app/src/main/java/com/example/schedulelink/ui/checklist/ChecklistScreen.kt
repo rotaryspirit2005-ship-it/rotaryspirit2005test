@@ -441,12 +441,17 @@ fun ChecklistScreen(
                     launchSafely {
                         val withId = if (updated.id.isBlank()) updated.copy(id = newChecklistId()) else updated
                         // 先に文字だけ保存し(写真の送信に時間がかかっても内容が残るように)、写真はあとから足す。
+                        // 写真は写真の欄だけを書き換え、送っている間の家族の変更を消さない。
                         repository.saveFinding(current.id, withId)
                         if (newPhotos.isNotEmpty() || removedPhotos.isNotEmpty()) {
                             if (newPhotos.isNotEmpty()) scope.launch { snackbar.showSnackbar("写真を送っています…") }
                             val uploaded = newPhotos.map { uri -> photoStorageRepository.upload("checklists", current.id, uri) }
-                            repository.saveFinding(current.id, withId.copy(photoUrls = withId.photoUrls + uploaded))
+                            repository.updateFindingPhotos(current.id, withId.id, add = uploaded, remove = removedPhotos)
                             removedPhotos.forEach { photoStorageRepository.delete(it) }
+                            if (newPhotos.isNotEmpty()) {
+                                snackbar.currentSnackbarData?.dismiss()
+                                scope.launch { snackbar.showSnackbar("写真を保存しました") }
+                            }
                         }
                     }
                 },
@@ -454,6 +459,8 @@ fun ChecklistScreen(
                     { target ->
                         findingEdit = null
                         launchSafely {
+                            // 編集中の内容も指摘として残す(写真は追加前のまま)
+                            repository.saveFinding(current.id, target)
                             todoRepository.saveTodo(
                                 TodoEntity(
                                     title = "指摘No.${target.no} " + listOf(target.place, target.content).filter { it.isNotBlank() }.joinToString("："),
@@ -1009,7 +1016,15 @@ private fun FindingEditSheet(
         if (onMakeTodo != null) {
             OutlinedButton(
                 onClick = {
-                    onMakeTodo(initial.copy(place = place.trim(), content = content.trim(), action = action.trim()))
+                    onMakeTodo(
+                        initial.copy(
+                            place = place.trim(),
+                            content = content.trim(),
+                            action = action.trim(),
+                            rechecked = rechecked,
+                            photoUrls = existingPhotos
+                        )
+                    )
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("やることに追加して、直るまで追いかける") }

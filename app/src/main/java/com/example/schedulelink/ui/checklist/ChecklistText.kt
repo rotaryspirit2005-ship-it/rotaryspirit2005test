@@ -6,6 +6,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import com.example.schedulelink.data.ChecklistEntity
+import com.example.schedulelink.data.ChecklistFinding
 import com.example.schedulelink.data.ChecklistHeader
 import com.example.schedulelink.data.ChecklistItem
 import com.example.schedulelink.data.ChecklistSection
@@ -39,6 +40,8 @@ fun parseChecklistText(raw: String): ParsedChecklist {
     var findingsNote = ""
     val sections = mutableListOf<ChecklistSection>()
     val checks = mutableMapOf<String, Boolean>()
+    val memos = mutableMapOf<String, String>()
+    val findings = mutableListOf<ChecklistFinding>()
     val skipped = mutableListOf<Int>()
     var inFindings = false
     var current: ChecklistSection? = null
@@ -58,6 +61,25 @@ fun parseChecklistText(raw: String): ParsedChecklist {
         val line = rawLine.trim()
         if (line.isEmpty()) return@forEachIndexed
         when {
+            // 書き出したメモ(「### メモ: …」)は、その区分のメモに戻す。
+            line.startsWith("###") && current != null && line.removePrefix("###").trim().startsWith("メモ") -> {
+                val section = current!!
+                val text = line.removePrefix("###").trim().removePrefix("メモ").trimStart(':', '：', ' ')
+                memos[section.id] = listOfNotNull(memos[section.id], text).joinToString("\n")
+            }
+            // 書き出した指摘(「### No.1 | 場所 | 内容 | 対応・期限 | 済」)は、指摘事項に戻す。
+            line.startsWith("###") && inFindings && line.removePrefix("###").trim().startsWith("No.") -> {
+                val parts = line.removePrefix("###").trim().split("|").map { it.trim() }
+                val no = parts[0].removePrefix("No.").trim().toIntOrNull() ?: (findings.size + 1)
+                findings += ChecklistFinding(
+                    id = "f${findings.size}",
+                    no = no,
+                    place = parts.getOrElse(1) { "" },
+                    content = parts.getOrElse(2) { "" },
+                    action = parts.getOrElse(3) { "" },
+                    rechecked = parts.getOrElse(4) { "" } == "済"
+                )
+            }
             line.startsWith("###") -> skipped += index + 1
             line.startsWith("##") -> {
                 flush()
@@ -129,12 +151,16 @@ fun parseChecklistText(raw: String): ParsedChecklist {
             header = header,
             sections = sections,
             checks = checks,
+            memos = memos,
+            findings = findings,
             findingsNote = findingsNote,
             footnote = footnote
         ),
         skipped = skipped
     )
 }
+
+private fun String.oneLine(): String = replace("\n", " ").replace("|", "／").trim()
 
 private fun Char.isAsciiWord(): Boolean = this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9'
 
@@ -179,10 +205,19 @@ fun checklistExportText(checklist: ChecklistEntity): String = buildString {
         section.items.forEach { item ->
             append(if (checklist.checks[item.id] == true) "- [x] " else "- [ ] ").append(item.text).append("\n")
         }
-        checklist.memos[section.id]?.takeIf { it.isNotBlank() }?.lines()?.forEach { append("> メモ: ").append(it).append("\n") }
+        checklist.memos[section.id]?.takeIf { it.isNotBlank() }?.lines()?.forEach { append("### メモ: ").append(it).append("\n") }
     }
     append("\n## 指摘事項まとめ\n")
     if (checklist.findingsNote.isNotBlank()) checklist.findingsNote.lines().forEach { append("> ").append(it).append("\n") }
+    // 指摘は「### No.1 | 場所 | 内容 | 対応・期限 | 済」の形(取り込むと指摘事項に戻る。写真は含めない)
+    checklist.findings.forEach { f ->
+        append("### No.").append(f.no)
+            .append(" | ").append(f.place.oneLine())
+            .append(" | ").append(f.content.oneLine())
+            .append(" | ").append(f.action.oneLine())
+            .append(" | ").append(if (f.rechecked) "済" else "未")
+            .append("\n")
+    }
     if (checklist.footnote.isNotBlank()) append("注記: ").append(checklist.footnote).append("\n")
 }
 
