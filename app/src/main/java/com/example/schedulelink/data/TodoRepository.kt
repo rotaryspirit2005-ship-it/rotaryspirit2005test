@@ -81,6 +81,14 @@ class TodoRepository(
         collection.document().set(TodoEntity(title = title, listId = listId, createdAt = System.currentTimeMillis()).toMap())
     }
 
+    /**
+     * まとめてリストを移す(nullは「マイタスク」)。listIdの項目だけを書き換え、家族の編集を上書きしない。
+     * 1件ずつ書くので、途中で家族が消した項目があっても残りは移る。
+     */
+    fun moveTodos(ids: Collection<String>, listId: String?) {
+        ids.forEach { collection.document(it).update("listId", listId) }
+    }
+
     /** 完了の切り替え(応答を待たない版。ウィジェット用)。 */
     fun setDoneNow(id: String, done: Boolean) {
         collection.document(id).update(

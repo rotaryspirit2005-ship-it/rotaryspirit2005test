@@ -3,6 +3,8 @@ package com.example.schedulelink.ui.todo
 import com.example.schedulelink.data.timeRangeText
 import com.example.schedulelink.data.startText
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -80,6 +82,7 @@ private val chipDateFormatter = DateTimeFormatter.ofPattern("M/d", Locale.JAPAN)
  * やること1行。チェックボックスで完了を切り替え、行のそれ以外をタップすると編集を開く。
  * [linkedSchedule]を渡すと、リンク先の予定をチップで示す(タップで予定の詳細へ)。
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TodoRow(
     todo: TodoEntity,
@@ -87,7 +90,9 @@ fun TodoRow(
     onToggle: (Boolean) -> Unit,
     onClick: () -> Unit,
     onScheduleClick: ((String) -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 長押し(やること画面で、選んで移動を始める)。 */
+    onLongClick: (() -> Unit)? = null
 ) {
     val today = LocalDate.now()
     val isOverdue = !todo.done && todo.dueDate != null && todo.dueDate.isBefore(today)
@@ -95,7 +100,7 @@ fun TodoRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = onLongClick?.let { "選んで移動する" })
             .padding(start = 4.dp, end = Dimens.ListItemPaddingH),
         verticalAlignment = Alignment.CenterVertically
     ) {

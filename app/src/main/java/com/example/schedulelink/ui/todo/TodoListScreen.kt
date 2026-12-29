@@ -18,6 +18,20 @@ import com.example.schedulelink.data.DEFAULT_TODO_LIST_NAME
 import com.example.schedulelink.data.inList
 import com.example.schedulelink.ui.common.DestructiveTextButton
 import com.example.schedulelink.ui.navigation.DeepLinks
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -87,16 +101,43 @@ fun TodoListScreen(
     var nameDialogFor by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingList by rememberSaveable { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    // 選んで移動するモード
+    var selecting by rememberSaveable { mutableStateOf(false) }
+    var checkedIds by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var choosingDestination by rememberSaveable { mutableStateOf(false) }
+    var creatingDestination by rememberSaveable { mutableStateOf(false) }
+    fun endSelection() {
+        selecting = false
+        checkedIds = emptyList()
+        choosingDestination = false
+        creatingDestination = false
+    }
+    fun startSelection(id: String? = null) {
+        selecting = true
+        checkedIds = listOfNotNull(id)
+    }
+    BackHandler(enabled = selecting) { endSelection() }
     // タスクリストのウィジェットから開いたときは、そのリストを表示する
     val requestedList by DeepLinks.requestedTodoList.collectAsState()
     LaunchedEffect(requestedList) {
         requestedList?.let {
+            endSelection()
             selectedList = it
             DeepLinks.requestedTodoList.value = null
         }
     }
     // 消されたリストを選んでいたら「マイタスク」にする
     val currentList = state?.lists?.firstOrNull { it.id == selectedList }
+    // 表示中のリストのやること(未完了 → 完了済み)
+    val knownListIds = state?.lists?.map { it.id }?.toSet().orEmpty()
+    val open = state?.open?.inList(currentList?.id, knownListIds).orEmpty()
+    val done = state?.done?.inList(currentList?.id, knownListIds).orEmpty()
+    val shown = open + done
+    // 選んだ中で、まだここにあるもの(家族が消した・移したものは数えない)
+    val checked = shown.filter { it.id in checkedIds }
+    fun toggleChecked(id: String) {
+        checkedIds = if (id in checkedIds) checkedIds - id else checkedIds + id
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     // 完了・削除は「元に戻す」で取り消せるようにする(完了済みは折りたたまれていて、
@@ -114,11 +155,53 @@ fun TodoListScreen(
         if (done) offerUndo("「${todo.title}」を完了にしました") { viewModel.setDone(todo, false) }
     }
 
+    /** 選んだものを移す。[newListId]は移すために作ったリスト(元に戻すときに消す)。 */
+    fun moveChecked(destination: String?, destinationName: String, newListId: String? = null) {
+        val moving = checked
+        endSelection()
+        if (moving.isEmpty()) return
+        viewModel.move(moving.map { it.id }, destination)
+        offerUndo("${moving.size}件を「$destinationName」に移動しました") {
+            moving.groupBy { it.listId }.forEach { (from, todos) -> viewModel.move(todos.map { it.id }, from) }
+            newListId?.let { viewModel.deleteList(it) }
+        }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            if (selecting) {
+                Button(
+                    onClick = { choosingDestination = true },
+                    enabled = checked.isNotEmpty(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp)
+                ) {
+                    Text(if (checked.isEmpty()) "移す項目を選んでください" else "${checked.size}件を別のリストへ移動")
+                }
+            }
+        },
         topBar = {
-            TopAppBar(
+            if (selecting) TopAppBar(
+                title = { Text("${checked.size}件選択") },
+                navigationIcon = {
+                    IconButton(onClick = { endSelection() }) {
+                        Icon(Icons.Default.Close, contentDescription = "選ぶのをやめる")
+                    }
+                },
                 actions = {
+                    val all = shown.isNotEmpty() && checked.size == shown.size
+                    TextButton(onClick = { checkedIds = if (all) emptyList() else shown.map { it.id } }) {
+                        Text(if (all) "すべて解除" else "すべて選択")
+                    }
+                }
+            ) else TopAppBar(
+                actions = {
+                    if (shown.isNotEmpty()) {
+                        TextButton(onClick = { startSelection() }) { Text("選んで移動") }
+                    }
                     HelpAction(HelpTopic.Todo)
                     // 「マイタスク」は名前の変更も削除もできない
                     if (currentList != null) {
@@ -153,14 +236,12 @@ fun TodoListScreen(
             }
             return@Scaffold
         }
-        val knownListIds = current.lists.map { it.id }.toSet()
-        val open = current.open.inList(currentList?.id, knownListIds)
-        val done = current.done.inList(currentList?.id, knownListIds)
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = Dimens.ScreenPadding)
         ) {
-            item(key = "lists") {
+            // 選んでいる間は、リストの切り替えと追加欄を隠して、完了済みも開いて見せる
+            if (!selecting) item(key = "lists") {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -190,7 +271,7 @@ fun TodoListScreen(
                     }
                 }
             }
-            item(key = "add") {
+            if (!selecting) item(key = "add") {
                 TodoQuickAddField(
                     onAdd = { viewModel.add(it, currentList?.id) },
                     modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp)
@@ -206,13 +287,17 @@ fun TodoListScreen(
                 }
             }
             items(open, key = { it.id }) { todo ->
-                TodoListRow(todo, current, onToggle, onScheduleClick, onEdit = { editingId = todo.id })
+                if (selecting) {
+                    SelectableTodoRow(todo, todo.id in checkedIds, onClick = { toggleChecked(todo.id) })
+                } else {
+                    TodoListRow(todo, current, onToggle, onScheduleClick, onEdit = { editingId = todo.id }, onLongClick = { startSelection(todo.id) })
+                }
             }
             if (done.isNotEmpty()) {
                 item(key = "doneHeader") {
                     DoneHeader(
                         count = done.size,
-                        expanded = showDone,
+                        expanded = showDone || selecting,
                         onToggle = { showDone = !showDone },
                         modifier = Modifier.animateItem(
                             fadeInSpec = todoAppearSpec,
@@ -221,9 +306,13 @@ fun TodoListScreen(
                         )
                     )
                 }
-                if (showDone) {
+                if (showDone || selecting) {
                     items(done, key = { it.id }) { todo ->
-                        TodoListRow(todo, current, onToggle, onScheduleClick, onEdit = { editingId = todo.id })
+                        if (selecting) {
+                            SelectableTodoRow(todo, todo.id in checkedIds, onClick = { toggleChecked(todo.id) })
+                        } else {
+                            TodoListRow(todo, current, onToggle, onScheduleClick, onEdit = { editingId = todo.id }, onLongClick = { startSelection(todo.id) })
+                        }
                     }
                 }
             }
@@ -241,6 +330,44 @@ fun TodoListScreen(
                     viewModel.delete(editing.id)
                     editingId = null
                     offerUndo("やることを削除しました") { viewModel.save(editing) }
+                }
+            )
+        }
+
+        if (selecting && choosingDestination) {
+            AlertDialog(
+                onDismissRequest = { choosingDestination = false },
+                title = { Text("${checked.size}件をどこへ移しますか？") },
+                text = {
+                    Column(modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                        val destinations = listOf<Pair<String?, String>>(null to DEFAULT_TODO_LIST_NAME) +
+                            current.lists.map { it.id to it.name }
+                        destinations.filter { it.first != currentList?.id }.forEach { (id, name) ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { moveChecked(id, name) },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(name, style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                        TextButton(onClick = { choosingDestination = false; creatingDestination = true }) {
+                            Text("＋ 新しいリストを作って移動")
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = { TextButton(onClick = { choosingDestination = false }) { Text("キャンセル") } }
+            )
+        }
+        if (selecting && creatingDestination) {
+            ListNameDialog(
+                title = "新しいリストを作って移動",
+                initial = "",
+                onDismiss = { creatingDestination = false },
+                onConfirm = { name ->
+                    val id = viewModel.addList(name)
+                    moveChecked(id, name, newListId = id)
+                    selectedList = id
                 }
             )
         }
@@ -280,6 +407,34 @@ fun TodoListScreen(
     }
 }
 
+/** 選んで移動するときの1行。行全体を押して選ぶ(丸ではなくチェックで、完了とは区別する)。 */
+@Composable
+private fun SelectableTodoRow(todo: TodoEntity, checked: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .background(if (checked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onClick() })
+            .padding(horizontal = Dimens.ScreenPadding),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Column(modifier = Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, bottom = 8.dp)) {
+            Text(
+                text = todo.title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textDecoration = if (todo.done) TextDecoration.LineThrough else null
+            )
+            if (todo.done) {
+                Text("完了済み", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
 @Composable
 private fun ListNameDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(initial) }
@@ -308,9 +463,11 @@ private fun LazyItemScope.TodoListRow(
     state: TodoListState,
     onToggle: (TodoEntity, Boolean) -> Unit,
     onScheduleClick: (String) -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     TodoRow(
+        onLongClick = onLongClick,
         todo = todo,
         // リンク先の予定が削除済みなら(別の端末で消された場合など)リンクなしとして表示する。
         linkedSchedule = todo.scheduleId?.let { state.schedulesById[it] },

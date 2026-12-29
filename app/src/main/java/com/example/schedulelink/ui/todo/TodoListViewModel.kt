@@ -57,6 +57,8 @@ class TodoListViewModel(
 
     fun deleteList(id: String) = todoRepository.deleteList(id)
 
+    fun move(ids: Collection<String>, listId: String?) = todoRepository.moveTodos(ids, listId)
+
     fun save(todo: TodoEntity) = launchWrite { todoRepository.saveTodo(todo) }
 
     fun setDone(todo: TodoEntity, done: Boolean) = launchWrite { todoRepository.setDone(todo.id, done) }
