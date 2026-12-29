@@ -279,6 +279,7 @@ fun TodoListScreen(
             if (!selecting) item(key = "add") {
                 TodoQuickAddField(
                     onAdd = { viewModel.add(it, currentList?.id) },
+                    placeholder = "リストへ追加",
                     modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp)
                 )
             }

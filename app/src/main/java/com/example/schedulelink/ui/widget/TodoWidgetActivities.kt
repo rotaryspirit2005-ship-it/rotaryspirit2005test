@@ -221,12 +221,12 @@ class TodoQuickAddActivity : ComponentActivity() {
                 }
                 AlertDialog(
                     onDismissRequest = { finish() },
-                    title = { Text(listName?.takeIf { it.isNotEmpty() }?.let { "「$it」に追加" } ?: "やることを追加") },
+                    title = { Text(listName?.takeIf { it.isNotEmpty() }?.let { "「$it」に追加" } ?: "リストへ追加") },
                     text = {
                         OutlinedTextField(
                             value = title,
                             onValueChange = { title = it },
-                            placeholder = { Text("やること") },
+                            placeholder = { Text("リストへ追加") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(onDone = { add() }),
