@@ -1,5 +1,23 @@
 package com.example.schedulelink.ui.todo
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import com.example.schedulelink.data.DEFAULT_TODO_LIST_NAME
+import com.example.schedulelink.data.inList
+import com.example.schedulelink.ui.common.DestructiveTextButton
+import com.example.schedulelink.ui.navigation.DeepLinks
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -63,6 +81,22 @@ fun TodoListScreen(
     var showDone by rememberSaveable { mutableStateOf(false) }
     // 編集中のやることのID(新規作成はここでは行わない。追加は上の入力欄から)。
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    // 表示中のリスト(""は「マイタスク」)。
+    var selectedList by rememberSaveable { mutableStateOf("") }
+    // 名前を入れるダイアログ(""は新規作成、IDは名前の変更、nullは閉じている)
+    var nameDialogFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingList by rememberSaveable { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
+    // タスクリストのウィジェットから開いたときは、そのリストを表示する
+    val requestedList by DeepLinks.requestedTodoList.collectAsState()
+    LaunchedEffect(requestedList) {
+        requestedList?.let {
+            selectedList = it
+            DeepLinks.requestedTodoList.value = null
+        }
+    }
+    // 消されたリストを選んでいたら「マイタスク」にする
+    val currentList = state?.lists?.firstOrNull { it.id == selectedList }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     // 完了・削除は「元に戻す」で取り消せるようにする(完了済みは折りたたまれていて、
@@ -84,7 +118,25 @@ fun TodoListScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                actions = { HelpAction(HelpTopic.Todo) },
+                actions = {
+                    HelpAction(HelpTopic.Todo)
+                    // 「マイタスク」は名前の変更も削除もできない
+                    if (currentList != null) {
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "このリストの操作")
+                        }
+                        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("リストの名前を変える") },
+                                onClick = { showMenu = false; nameDialogFor = currentList.id }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("リストを削除") },
+                                onClick = { showMenu = false; deletingList = true }
+                            )
+                        }
+                    }
+                },
                 title = { Text("やること") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -101,32 +153,65 @@ fun TodoListScreen(
             }
             return@Scaffold
         }
+        val knownListIds = current.lists.map { it.id }.toSet()
+        val open = current.open.inList(currentList?.id, knownListIds)
+        val done = current.done.inList(currentList?.id, knownListIds)
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = Dimens.ScreenPadding)
         ) {
+            item(key = "lists") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item(key = "default") {
+                        FilterChip(
+                            selected = currentList == null,
+                            onClick = { selectedList = "" },
+                            label = { Text(DEFAULT_TODO_LIST_NAME) }
+                        )
+                    }
+                    items(current.lists, key = { it.id }) { list ->
+                        FilterChip(
+                            selected = list.id == currentList?.id,
+                            onClick = { selectedList = list.id },
+                            label = { Text(list.name) }
+                        )
+                    }
+                    item(key = "new") {
+                        AssistChip(
+                            onClick = { nameDialogFor = "" },
+                            label = { Text("新しいリスト") },
+                            leadingIcon = {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize))
+                            }
+                        )
+                    }
+                }
+            }
             item(key = "add") {
                 TodoQuickAddField(
-                    onAdd = { viewModel.add(it) },
+                    onAdd = { viewModel.add(it, currentList?.id) },
                     modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp)
                 )
             }
-            if (current.open.isEmpty() && current.done.isEmpty()) {
+            if (open.isEmpty() && done.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(
                         icon = Icons.Default.TaskAlt,
-                        message = "やることはまだありません\n上の欄から追加できます",
+                        message = "このリストにやることはありません\n上の欄から追加できます",
                         modifier = Modifier.fillMaxWidth().padding(top = 48.dp)
                     )
                 }
             }
-            items(current.open, key = { it.id }) { todo ->
+            items(open, key = { it.id }) { todo ->
                 TodoListRow(todo, current, onToggle, onScheduleClick, onEdit = { editingId = todo.id })
             }
-            if (current.done.isNotEmpty()) {
+            if (done.isNotEmpty()) {
                 item(key = "doneHeader") {
                     DoneHeader(
-                        count = current.done.size,
+                        count = done.size,
                         expanded = showDone,
                         onToggle = { showDone = !showDone },
                         modifier = Modifier.animateItem(
@@ -137,7 +222,7 @@ fun TodoListScreen(
                     )
                 }
                 if (showDone) {
-                    items(current.done, key = { it.id }) { todo ->
+                    items(done, key = { it.id }) { todo ->
                         TodoListRow(todo, current, onToggle, onScheduleClick, onEdit = { editingId = todo.id })
                     }
                 }
@@ -147,6 +232,7 @@ fun TodoListScreen(
         val editing = editingId?.let { id -> (current.open + current.done).firstOrNull { it.id == id } }
         if (editing != null) {
             TodoEditSheet(
+                lists = current.lists,
                 initial = editing,
                 schedules = current.schedulesById.values.toList(),
                 onDismiss = { editingId = null },
@@ -158,7 +244,62 @@ fun TodoListScreen(
                 }
             )
         }
+
+        nameDialogFor?.let { target ->
+            ListNameDialog(
+                title = if (target.isEmpty()) "新しいリスト" else "リストの名前を変える",
+                initial = current.lists.firstOrNull { it.id == target }?.name.orEmpty(),
+                onDismiss = { nameDialogFor = null },
+                onConfirm = { name ->
+                    if (target.isEmpty()) selectedList = viewModel.addList(name) else viewModel.renameList(target, name)
+                    nameDialogFor = null
+                }
+            )
+        }
+        if (deletingList && currentList != null) {
+            val count = open.size + done.size
+            AlertDialog(
+                onDismissRequest = { deletingList = false },
+                title = { Text("「${currentList.name}」を削除しますか？") },
+                text = {
+                    Text(
+                        if (count > 0) "中の${count}件(完了済みを含む)は消えずに「$DEFAULT_TODO_LIST_NAME」に移ります。家族の画面からもこのリストは消えます。"
+                        else "家族の画面からもこのリストは消えます。"
+                    )
+                },
+                confirmButton = {
+                    DestructiveTextButton("削除") {
+                        viewModel.deleteList(currentList.id)
+                        deletingList = false
+                        selectedList = ""
+                    }
+                },
+                dismissButton = { TextButton(onClick = { deletingList = false }) { Text("キャンセル") } }
+            )
+        }
     }
+}
+
+@Composable
+private fun ListNameDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("リストの名前") },
+                placeholder = { Text("例: 買い物") },
+                singleLine = true
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(name.trim()) }, enabled = name.isNotBlank()) { Text("決定") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } }
+    )
 }
 
 @Composable

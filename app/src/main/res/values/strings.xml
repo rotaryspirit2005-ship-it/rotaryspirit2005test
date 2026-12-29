@@ -4,4 +4,6 @@
     <string name="agenda_widget_description">今日から数日分の予定を一覧表示します</string>
     <string name="month_mini_widget_label">Slatch: 月間カレンダー</string>
     <string name="month_mini_widget_description">今月のミニカレンダーを表示します</string>
+    <string name="todo_list_widget_label">Slatch: タスクリスト</string>
+    <string name="todo_list_widget_description">選んだリストのやることを表示し、丸を押して完了にできます</string>
 </resources>

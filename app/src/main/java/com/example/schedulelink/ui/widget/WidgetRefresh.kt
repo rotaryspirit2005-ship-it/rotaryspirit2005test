@@ -14,6 +14,11 @@ suspend fun refreshAgendaWidgets(context: Context) {
     ids.forEach { id -> AgendaWidget().update(context, id) }
 }
 
+suspend fun refreshTodoWidgets(context: Context, clearUndo: Boolean = false) {
+    val ids = GlanceAppWidgetManager(context).getGlanceIds(TodoListWidget::class.java)
+    ids.forEach { id -> requestTodoWidgetRefresh(context, id, clearUndo) }
+}
+
 suspend fun refreshMonthMiniWidgets(context: Context) {
     val ids = GlanceAppWidgetManager(context).getGlanceIds(MonthMiniWidget::class.java)
     // 表示中のセッションが残っていても確実に取り直させるため、再取得要求の値も書き換える。

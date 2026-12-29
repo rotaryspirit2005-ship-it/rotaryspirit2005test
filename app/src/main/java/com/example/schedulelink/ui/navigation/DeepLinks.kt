@@ -17,6 +17,10 @@ object DeepLinks {
     const val UPDATE = "update"
     const val ADD = "add"
     const val SHARE = "share"
+    private const val DEFAULT_LIST = "default"
+
+    /** 開いてほしいやることのリスト(""は「マイタスク」。やること画面が1度だけ使う)。 */
+    val requestedTodoList = MutableStateFlow<String?>(null)
 
     /** 他のアプリの「共有」で受け取った文章(予定の追加画面が1度だけ使う)。 */
     val sharedText = MutableStateFlow<String?>(null)
@@ -32,6 +36,10 @@ object DeepLinks {
         Intent(context, MainActivity::class.java)
             .setData(Uri.parse("schedulelink://$TODOS"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+    /** タスクリストのウィジェットから、そのリストを開いたやること一覧へ([listId]のnullは「マイタスク」)。 */
+    fun todoListIntent(context: Context, listId: String?): Intent =
+        todosIntent(context).setData(Uri.parse("schedulelink://$TODOS/${listId ?: DEFAULT_LIST}"))
 
     /** 全体マップを開くIntent(ウィジェットのタイムラインから)。 */
     fun wholeMapIntent(context: Context): Intent =
@@ -67,6 +75,7 @@ object DeepLinks {
         val data = intent?.data?.takeIf { it.scheme == "schedulelink" } ?: return null
         val host = data.host ?: return null
         val id = data.pathSegments.firstOrNull()
+        if (host == TODOS && id != null) requestedTodoList.value = if (id == DEFAULT_LIST) "" else id
         return when {
             host == DETAIL && id != null -> "$DETAIL/$id"
             host == ADD && id != null -> "$ADD/$id"

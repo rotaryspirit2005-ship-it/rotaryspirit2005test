@@ -17,7 +17,14 @@ private fun DocumentSnapshot.toTodo(): TodoEntity = TodoEntity(
     scheduleId = getString("scheduleId"),
     createdAt = getLong("createdAt") ?: 0L,
     completedAt = getLong("completedAt"),
-    tagIds = (get("tagIds") as? List<*>)?.filterIsInstance<String>().orEmpty()
+    tagIds = (get("tagIds") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+    listId = getString("listId")
+)
+
+private fun DocumentSnapshot.toTodoList() = TodoListEntity(
+    id = id,
+    name = getString("name").orEmpty(),
+    createdAt = getLong("createdAt") ?: 0L
 )
 
 private fun TodoEntity.toMap(): Map<String, Any?> = mapOf(
@@ -28,7 +35,8 @@ private fun TodoEntity.toMap(): Map<String, Any?> = mapOf(
     "scheduleId" to scheduleId,
     "createdAt" to createdAt,
     "completedAt" to completedAt,
-    "tagIds" to tagIds
+    "tagIds" to tagIds,
+    "listId" to listId
 )
 
 /**
@@ -40,6 +48,45 @@ class TodoRepository(
     private val familyId: String
 ) {
     private val collection get() = firestore.collection("families").document(familyId).collection("todos")
+
+    private val listCollection get() = firestore.collection("families").document(familyId).collection("todoLists")
+
+    fun allLists(): Flow<List<TodoListEntity>> =
+        listCollection.observeAsFlow().endOnPermissionDenied()
+            .map { snap -> snap.documents.map { it.toTodoList() }.sortedBy { it.createdAt } }
+
+    /** ウィジェット用の単発取得。 */
+    suspend fun listsOnce(): List<TodoListEntity> =
+        listCollection.get().await().documents.map { it.toTodoList() }.sortedBy { it.createdAt }
+
+    // 以下の書き込みは応答を待たない(オフラインでも端末に保留され、ウィジェットの操作も止まらない)。
+    /** リストを作り、そのIDを返す。 */
+    fun addList(name: String): String {
+        val ref = listCollection.document()
+        ref.set(mapOf("name" to name, "createdAt" to System.currentTimeMillis()))
+        return ref.id
+    }
+
+    fun renameList(id: String, name: String) {
+        listCollection.document(id).update("name", name)
+    }
+
+    /** リストを消す。中のやることは消さず「マイタスク」に移る([inList]がそう扱う)。 */
+    fun deleteList(id: String) {
+        listCollection.document(id).delete()
+    }
+
+    /** 新しいやることを足す(応答を待たない版。ウィジェットからの追加用)。 */
+    fun addTodoNow(title: String, listId: String?) {
+        collection.document().set(TodoEntity(title = title, listId = listId, createdAt = System.currentTimeMillis()).toMap())
+    }
+
+    /** 完了の切り替え(応答を待たない版。ウィジェット用)。 */
+    fun setDoneNow(id: String, done: Boolean) {
+        collection.document(id).update(
+            mapOf("done" to done, "completedAt" to if (done) System.currentTimeMillis() else FieldValue.delete())
+        )
+    }
 
     fun allTodos(): Flow<List<TodoEntity>> =
         collection.observeAsFlow().endOnPermissionDenied().map { snap -> snap.documents.map { it.toTodo() } }

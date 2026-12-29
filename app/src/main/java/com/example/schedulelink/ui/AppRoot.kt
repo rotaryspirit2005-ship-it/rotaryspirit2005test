@@ -34,6 +34,7 @@ import com.example.schedulelink.ui.auth.SignInScreen
 import com.example.schedulelink.ui.navigation.ScheduleNavHost
 import com.example.schedulelink.ui.widget.refreshAgendaWidgets
 import com.example.schedulelink.ui.widget.refreshMonthMiniWidgets
+import com.example.schedulelink.ui.widget.refreshTodoWidgets
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.storage.FirebaseStorage
 import kotlinx.coroutines.FlowPreview
@@ -167,17 +168,30 @@ private fun MainApp(
         app.widgetPreferences.familyId = familyId
         refreshAgendaWidgets(app)
         refreshMonthMiniWidgets(app)
+        refreshTodoWidgets(app)
     }
 
     // アプリでやることを追加・完了したら、ウィジェットの「やること」もすぐ最新にする
     // (家族の誰かが変えた場合も、アプリを開いている間は反映される)。連続した操作はまとめる。
     LaunchedEffect(todoRepository) {
         todoRepository.allTodos()
-            .map { todos -> todos.map { listOf(it.id, it.title, it.done, it.dueDate, it.scheduleId) } }
+            .map { todos -> todos.map { listOf(it.id, it.title, it.done, it.dueDate, it.scheduleId, it.listId) } }
             .distinctUntilChanged()
             .drop(1)
             .debounce(1_500)
-            .collect { runCatching { refreshMonthMiniWidgets(app) } }
+            .collect {
+                runCatching { refreshMonthMiniWidgets(app) }
+                runCatching { refreshTodoWidgets(app) }
+            }
+    }
+
+    // リストの名前を変えた・消したときも、タスクリストのウィジェットに反映する
+    LaunchedEffect(todoRepository) {
+        todoRepository.allLists()
+            .distinctUntilChanged()
+            .drop(1)
+            .debounce(1_500)
+            .collect { runCatching { refreshTodoWidgets(app) } }
     }
 
     // アプリを開いている間に予定が変わったら(家族の変更・日付のずらしも)、通知の時刻を合わせ直す

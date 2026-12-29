@@ -55,6 +55,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.schedulelink.data.ScheduleEntity
 import com.example.schedulelink.data.TodoEntity
+import com.example.schedulelink.data.TodoListEntity
+import com.example.schedulelink.data.DEFAULT_TODO_LIST_NAME
+import androidx.compose.material.icons.filled.Checklist
 import com.example.schedulelink.ui.common.DestructiveTextButton
 import com.example.schedulelink.ui.common.PickerField
 import com.example.schedulelink.ui.common.commonTimeFormatter
@@ -183,8 +186,12 @@ fun TodoEditSheet(
     schedules: List<ScheduleEntity>,
     onDismiss: () -> Unit,
     onSave: (TodoEntity) -> Unit,
-    onDelete: (() -> Unit)?
+    onDelete: (() -> Unit)?,
+    // 空のとき(予定の詳細から開いたとき)はリストの欄を出さず、今のリストのまま保存する
+    lists: List<TodoListEntity> = emptyList()
 ) {
+    var listId by remember(initial.id) { mutableStateOf(initial.listId) }
+    var showListPicker by remember { mutableStateOf(false) }
     var title by remember(initial.id) { mutableStateOf(initial.title) }
     var memo by remember(initial.id) { mutableStateOf(initial.memo) }
     var dueDate by remember(initial.id) { mutableStateOf(initial.dueDate) }
@@ -235,6 +242,14 @@ fun TodoEditSheet(
                 minLines = 2,
                 modifier = Modifier.fillMaxWidth()
             )
+            if (lists.isNotEmpty()) {
+                PickerField(
+                    label = "リスト",
+                    value = lists.firstOrNull { it.id == listId }?.name ?: DEFAULT_TODO_LIST_NAME,
+                    icon = Icons.Default.Checklist,
+                    onClick = { showListPicker = true }
+                )
+            }
             TagPickerSection(selectedIds = tagIds, onChange = { tagIds = it })
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PickerField(
@@ -275,7 +290,8 @@ fun TodoEditSheet(
                             memo = memo.trim(),
                             dueDate = dueDate,
                             scheduleId = scheduleId,
-                            tagIds = tagIds
+                            tagIds = tagIds,
+                            listId = listId
                         )
                         closeThen { onSave(updated) }
                     },
@@ -283,6 +299,32 @@ fun TodoEditSheet(
                 ) { Text("保存") }
             }
         }
+    }
+
+    if (showListPicker) {
+        AlertDialog(
+            onDismissRequest = { showListPicker = false },
+            title = { Text("リスト") },
+            text = {
+                Column(modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    val current = lists.firstOrNull { it.id == listId }?.id
+                    (listOf<TodoListEntity?>(null) + lists).forEach { list ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable { listId = list?.id; showListPicker = false },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = list?.id == current, onClick = null)
+                            Text(list?.name ?: DEFAULT_TODO_LIST_NAME, modifier = Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { showListPicker = false }) { Text("キャンセル") } }
+        )
     }
 
     if (showDatePicker) {

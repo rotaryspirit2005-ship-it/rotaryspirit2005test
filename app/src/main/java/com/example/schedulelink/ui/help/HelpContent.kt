@@ -96,6 +96,11 @@ enum class HelpTopic(val label: String, val pages: List<HelpPage>) {
                 "チェックで完了",
                 "完了したものは「完了済み」にまとまります。間違えても「元に戻す」で取り消せます。",
                 HelpArt.ChecklistDone
+            ),
+            HelpPage(
+                "リストで分ける・ホーム画面に置く",
+                "「新しいリスト」で「買い物」などに分けられます。ホーム画面を長押し→ウィジェット→Slatchの「タスクリスト」を置くと、丸を押すだけで完了、「＋」ですぐ追加、リスト名を押すと切り替えられます。",
+                HelpArt.Checklist
             )
         )
     ),

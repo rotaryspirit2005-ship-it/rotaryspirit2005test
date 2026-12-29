@@ -14,6 +14,7 @@ class WidgetUpdateWorker(context: Context, params: WorkerParameters) : Coroutine
         return runCatching {
             refreshAgendaWidgets(applicationContext)
             refreshMonthMiniWidgets(applicationContext)
+            refreshTodoWidgets(applicationContext, clearUndo = true)
             // 家族が予定の日時を変えた場合も、通知の時刻を合わせ直す(30分おき)
             WidgetPreferences(applicationContext).familyId?.let { familyId ->
                 runCatching {
