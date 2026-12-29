@@ -325,7 +325,10 @@ class TodoWidgetCompleteAction : ActionCallback {
             val repo = widgetTodoRepository(context) ?: return
             repo.setDoneNow(id, true)
             updateAppWidgetState(context, glanceId) { prefs ->
-                prefs[TODO_WIDGET_HIDDEN_KEY] = prefs[TODO_WIDGET_HIDDEN_KEY].orEmpty() + id
+                // 前の分がすでに取り直し済みなら引き継がない(アプリで未完了に戻したものを、また隠さないように)
+                val stillHidden = (prefs[TODO_WIDGET_HIDDEN_AT_KEY] ?: 0L) > (prefs[TODO_WIDGET_REFRESH_KEY] ?: 0L)
+                prefs[TODO_WIDGET_HIDDEN_KEY] =
+                    (if (stillHidden) prefs[TODO_WIDGET_HIDDEN_KEY].orEmpty() else emptySet()) + id
                 prefs[TODO_WIDGET_HIDDEN_AT_KEY] = System.currentTimeMillis()
                 prefs[TODO_WIDGET_UNDO_ID_KEY] = id
                 prefs[TODO_WIDGET_UNDO_TITLE_KEY] = parameters[TODO_TITLE_PARAM].orEmpty()

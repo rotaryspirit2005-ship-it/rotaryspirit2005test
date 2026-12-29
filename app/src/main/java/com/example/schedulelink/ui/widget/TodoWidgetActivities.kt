@@ -64,8 +64,8 @@ private fun Activity.todoRepositoryOrNull(): TodoRepository? {
 private suspend fun Context.todoWidgetOf(intent: Intent): GlanceId? {
     val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
     if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return null
-    val manager = GlanceAppWidgetManager(this)
-    return manager.getGlanceIds(TodoListWidget::class.java).firstOrNull { manager.getAppWidgetId(it) == appWidgetId }
+    // 置いた直後で一覧に載る前でも引けるよう、IDから直接引く
+    return runCatching { GlanceAppWidgetManager(this).getGlanceIdBy(appWidgetId) }.getOrNull()
 }
 
 /** リストを選ぶ。ウィジェットを置いたとき(設定画面)と、「▾」を押したときに開く。 */
@@ -198,8 +198,9 @@ class TodoQuickAddActivity : ComponentActivity() {
                     listName = if (listId.isEmpty()) {
                         DEFAULT_TODO_LIST_NAME
                     } else {
-                        runCatching { withTimeoutOrNull(3_000) { repo.listsOnce() } }.getOrNull()
-                            ?.firstOrNull { it.id == listId }?.name ?: DEFAULT_TODO_LIST_NAME
+                        val lists = runCatching { withTimeoutOrNull(3_000) { repo.listsOnce() } }.getOrNull()
+                        // 名前を読めないとき(オフラインなど)は、違うリスト名を出さない(""は名前なし)
+                        if (lists == null) "" else lists.firstOrNull { it.id == listId }?.name ?: DEFAULT_TODO_LIST_NAME
                     }
                 }
                 val focusRequester = remember { FocusRequester() }
@@ -220,7 +221,7 @@ class TodoQuickAddActivity : ComponentActivity() {
                 }
                 AlertDialog(
                     onDismissRequest = { finish() },
-                    title = { Text(listName?.let { "「$it」に追加" } ?: "やることを追加") },
+                    title = { Text(listName?.takeIf { it.isNotEmpty() }?.let { "「$it」に追加" } ?: "やることを追加") },
                     text = {
                         OutlinedTextField(
                             value = title,

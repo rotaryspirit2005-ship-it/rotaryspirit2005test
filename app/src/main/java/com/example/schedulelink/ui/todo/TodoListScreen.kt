@@ -168,14 +168,14 @@ fun TodoListScreen(
                     item(key = "default") {
                         FilterChip(
                             selected = currentList == null,
-                            onClick = { selectedList = "" },
+                            onClick = { selectedList = ""; deletingList = false },
                             label = { Text(DEFAULT_TODO_LIST_NAME) }
                         )
                     }
                     items(current.lists, key = { it.id }) { list ->
                         FilterChip(
                             selected = list.id == currentList?.id,
-                            onClick = { selectedList = list.id },
+                            onClick = { selectedList = list.id; deletingList = false },
                             label = { Text(list.name) }
                         )
                     }
