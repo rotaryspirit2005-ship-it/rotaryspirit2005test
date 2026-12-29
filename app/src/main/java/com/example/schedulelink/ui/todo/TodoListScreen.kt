@@ -158,12 +158,17 @@ fun TodoListScreen(
     /** 選んだものを移す。[newListId]は移すために作ったリスト(元に戻すときに消す)。 */
     fun moveChecked(destination: String?, destinationName: String, newListId: String? = null) {
         val moving = checked
+        val fromList = currentList?.id.orEmpty()
         endSelection()
         if (moving.isEmpty()) return
         viewModel.move(moving.map { it.id }, destination)
         offerUndo("${moving.size}件を「$destinationName」に移動しました") {
             moving.groupBy { it.listId }.forEach { (from, todos) -> viewModel.move(todos.map { it.id }, from) }
-            newListId?.let { viewModel.deleteList(it) }
+            newListId?.let {
+                // 作ったリストを消して、移す前に見ていたリストへ戻る
+                viewModel.deleteList(it)
+                selectedList = fromList
+            }
         }
     }
 
@@ -281,7 +286,7 @@ fun TodoListScreen(
                 item(key = "empty") {
                     EmptyState(
                         icon = Icons.Default.TaskAlt,
-                        message = "このリストにやることはありません\n上の欄から追加できます",
+                        message = if (selecting) "このリストにやることはありません" else "このリストにやることはありません\n上の欄から追加できます",
                         modifier = Modifier.fillMaxWidth().padding(top = 48.dp)
                     )
                 }
@@ -365,6 +370,11 @@ fun TodoListScreen(
                 initial = "",
                 onDismiss = { creatingDestination = false },
                 onConfirm = { name ->
+                    // 入力している間に家族が消したなどで、移すものがなければリストを作らない
+                    if (checked.isEmpty()) {
+                        endSelection()
+                        return@ListNameDialog
+                    }
                     val id = viewModel.addList(name)
                     moveChecked(id, name, newListId = id)
                     selectedList = id
