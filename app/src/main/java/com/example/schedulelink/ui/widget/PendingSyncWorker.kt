@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.schedulelink.ScheduleLinkApplication
 import com.example.schedulelink.data.WidgetErrorLog
+import com.example.schedulelink.data.forgetOffline
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -31,6 +32,7 @@ class PendingSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
         if (sent == null) {
             Result.retry()
         } else {
+            forgetOffline()
             refreshTodoWidgets(applicationContext)
             refreshMonthMiniWidgets(applicationContext)
             refreshAgendaWidgets(applicationContext)

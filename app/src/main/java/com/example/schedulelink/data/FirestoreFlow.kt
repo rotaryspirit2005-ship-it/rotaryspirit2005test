@@ -57,6 +57,11 @@ private const val OFFLINE_REMEMBER_MILLIS = 15_000L
 @Volatile
 private var offlineUntil = 0L
 
+/** 通信が戻ったと分かったときに呼ぶ(次の取得はサーバーに取りに行く)。 */
+fun forgetOffline() {
+    offlineUntil = 0L
+}
+
 private suspend fun <T : Any> preferServer(server: suspend () -> T, cache: suspend () -> T): T {
     if (System.currentTimeMillis() >= offlineUntil) {
         try {
