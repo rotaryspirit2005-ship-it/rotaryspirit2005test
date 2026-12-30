@@ -62,7 +62,7 @@ class MilestoneRepository(
 
     /** 単発取得(ウィジェット用)。購読ではなくget()でサーバーから取る(CLAUDE.md参照)。 */
     suspend fun allMilestonesOnce(): List<MilestoneEntity> =
-        collection.get().await().documents.map { it.toMilestone() }.sortedWith(byOrder)
+        collection.getPreferServer().documents.map { it.toMilestone() }.sortedWith(byOrder)
 
     suspend fun saveMilestone(milestone: MilestoneEntity): String {
         val docRef = if (milestone.id.isBlank()) collection.document() else collection.document(milestone.id)

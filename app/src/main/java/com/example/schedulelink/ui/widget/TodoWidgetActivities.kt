@@ -115,7 +115,12 @@ class TodoWidgetListActivity : ComponentActivity() {
                     lists = lists,
                     selected = selected,
                     onSelect = ::select,
-                    onCreate = { name -> repo?.let { select(it.addList(name)) } },
+                    onCreate = { name ->
+                        repo?.let {
+                            select(it.addList(name))
+                            schedulePendingSync(this@TodoWidgetListActivity)
+                        }
+                    },
                     onDismiss = { finish() }
                 )
             }
@@ -211,6 +216,7 @@ class TodoQuickAddActivity : ComponentActivity() {
                     if (text.isEmpty() || listName == null || added) return
                     added = true
                     repo.addTodoNow(text, listId.ifEmpty { null })
+                    schedulePendingSync(this@TodoQuickAddActivity)
                     lifecycleScope.launch {
                         runCatching {
                             todoWidgetOf(intent)?.let { requestTodoWidgetRefresh(this@TodoQuickAddActivity, it) }

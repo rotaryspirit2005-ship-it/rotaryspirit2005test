@@ -37,7 +37,7 @@ class TagRepository(
 
     /** 単発で取得する(ウィジェット用)。CLAUDE.mdのとおり購読ではなくget()で取りに行く。 */
     suspend fun allTagsOnce(): List<TagEntity> =
-        collection.get().await().documents.map { it.toTag() }.sortedWith(byCreated)
+        collection.getPreferServer().documents.map { it.toTag() }.sortedWith(byCreated)
 
     /** タグを保存してIDを返す。書き込みの完了は待たない(オフラインでも画面が止まらないように)。 */
     fun saveTag(tag: TagEntity): String {

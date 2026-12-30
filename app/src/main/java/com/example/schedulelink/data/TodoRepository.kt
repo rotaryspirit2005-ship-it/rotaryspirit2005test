@@ -57,7 +57,7 @@ class TodoRepository(
 
     /** ウィジェット用の単発取得。 */
     suspend fun listsOnce(): List<TodoListEntity> =
-        listCollection.get().await().documents.map { it.toTodoList() }.sortedBy { it.createdAt }
+        listCollection.getPreferServer().documents.map { it.toTodoList() }.sortedBy { it.createdAt }
 
     // 以下の書き込みは応答を待たない(オフラインでも端末に保留され、ウィジェットの操作も止まらない)。
     /** リストを作り、そのIDを返す。 */
@@ -109,7 +109,7 @@ class TodoRepository(
      * サーバー同期前のキャッシュだけの結果を拾うことがあるため、get()で取りに行く。
      */
     suspend fun openTodosOnce(): List<TodoEntity> =
-        collection.whereEqualTo("done", false).get().await().documents.map { it.toTodo() }
+        collection.whereEqualTo("done", false).getPreferServer().documents.map { it.toTodo() }
 
     suspend fun saveTodo(todo: TodoEntity) {
         val docRef = if (todo.id.isBlank()) collection.document() else collection.document(todo.id)

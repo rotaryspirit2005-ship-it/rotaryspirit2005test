@@ -106,29 +106,30 @@ class ScheduleRepository(
      * リスナー)の最初の1件をFlow.first()で拾う設計だが、その「最初の1件」は
      * サーバー同期が終わる前のキャッシュのみの不完全な結果であることがあり、
      * 直前に保存した予定が反映されないまま購読を終了してしまうことがあった。
-     * ここでは購読せず、その都度サーバーへ問い合わせて確実に最新を取得する。
+     * ここでは購読せず、その都度サーバーへ問い合わせて確実に最新を取得する
+     * (サーバーに届かないときだけ、端末に保存してある内容を返す。[getPreferServer])。
      */
     suspend fun schedulesInRangeOnce(start: LocalDate, end: LocalDate): List<ScheduleEntity> =
         collection.whereGreaterThanOrEqualTo("date", start.toString())
             .whereLessThanOrEqualTo("date", end.toString())
-            .get().await()
+            .getPreferServer()
             .documents.map { it.toSchedule() }.sortedWith(byDateTime)
 
     /** すべての予定の単発取得(ウィジェットのタイムライン用)。 */
     /** 1件だけ、購読ではなくget()で読む(通知など、画面の外から使う)。無ければnull。 */
     suspend fun scheduleByIdOnce(id: String): ScheduleEntity? =
-        collection.document(id).get().await().takeIf { it.exists() }?.toSchedule()
+        collection.document(id).getPreferServer().takeIf { it.exists() }?.toSchedule()
 
     /** その予定がまだあるか(読めなければ例外)。 */
-    suspend fun existsOnce(id: String): Boolean = collection.document(id).get().await().exists()
+    suspend fun existsOnce(id: String): Boolean = collection.document(id).getPreferServer().exists()
 
     suspend fun allSchedulesOnce(): List<ScheduleEntity> =
-        collection.get().await().documents.map { it.toSchedule() }.sortedWith(byDateTime)
+        collection.getPreferServer().documents.map { it.toSchedule() }.sortedWith(byDateTime)
 
     suspend fun schedulesForDateWithLinksOnce(date: LocalDate): List<ScheduleWithLinks> {
-        val dayList = collection.whereEqualTo("date", date.toString()).get().await()
+        val dayList = collection.whereEqualTo("date", date.toString()).getPreferServer()
             .documents.map { it.toSchedule() }.sortedWith(byDateTime)
-        val all = collection.get().await().documents.map { it.toSchedule() }
+        val all = collection.getPreferServer().documents.map { it.toSchedule() }
         val byId = all.associateBy { it.id }
         return dayList.map { item ->
             ScheduleWithLinks(item, item.linkedIds.mapNotNull { byId[it] }.sortedWith(byDateTime))

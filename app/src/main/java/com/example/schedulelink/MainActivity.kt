@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.schedulelink.ui.AppRoot
 import com.example.schedulelink.ui.navigation.DeepLinks
+import com.example.schedulelink.ui.widget.schedulePendingSync
 import com.example.schedulelink.ui.splash.SlatchSplash
 import com.example.schedulelink.ui.theme.ScheduleLinkTheme
 
@@ -79,6 +80,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // 圏外でアプリを閉じても、通信が戻ったら変更を送る
+        schedulePendingSync(this)
     }
 
     override fun onNewIntent(intent: Intent) {

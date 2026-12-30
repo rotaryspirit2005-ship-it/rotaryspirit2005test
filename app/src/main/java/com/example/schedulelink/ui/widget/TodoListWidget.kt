@@ -324,6 +324,7 @@ class TodoWidgetCompleteAction : ActionCallback {
             val id = parameters[TODO_ID_PARAM] ?: return
             val repo = widgetTodoRepository(context) ?: return
             repo.setDoneNow(id, true)
+            schedulePendingSync(context)
             updateAppWidgetState(context, glanceId) { prefs ->
                 // 前の分がすでに取り直し済みなら引き継がない(アプリで未完了に戻したものを、また隠さないように)
                 val stillHidden = (prefs[TODO_WIDGET_HIDDEN_AT_KEY] ?: 0L) > (prefs[TODO_WIDGET_REFRESH_KEY] ?: 0L)
@@ -350,6 +351,7 @@ class TodoWidgetUndoAction : ActionCallback {
             val id = parameters[TODO_ID_PARAM] ?: return
             val repo = widgetTodoRepository(context) ?: return
             repo.setDoneNow(id, false)
+            schedulePendingSync(context)
             requestTodoWidgetRefresh(context, glanceId)
             refreshMonthMiniWidgets(context)
         } catch (e: CancellationException) {
